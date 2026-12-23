@@ -1,0 +1,133 @@
+#controls,#view{display:none}
+.play #view,.play #controls{display:block}
+#view{position:fixed;inset:0;touch-action:none;pointer-events:auto;width:100%;height:100%}
+.play #fx{pointer-events:none;z-index:1}
+header,#hud,#controls{z-index:2}
+#hud{top:13%;left:5%;right:auto;background:#070d19da;border-left:3px solid var(--world);padding:12px 18px;text-align:left;font:bold 14px monospace;line-height:1.6}
+#hud small{color:var(--world)}
+#controls{position:fixed;inset:0;pointer-events:none;user-select:none}
+#controls button,#stick{pointer-events:auto;position:absolute;touch-action:none;background:#070c19cd}
+#cast{bottom:6%;right:5%;border-color:var(--world);color:var(--world);height:58px;min-width:140px;justify-content:center}
+#jump{bottom:calc(6% + 70px);right:5%}
+#hint{position:absolute;bottom:7%;left:5%;padding:12px;background:#070c19cc;border-radius:6px;font:13px monospace}
+#leave{top:13%;right:5%}
+#envtools{position:absolute;top:13%;right:calc(5% + 66px);display:flex;gap:8px;pointer-events:auto}
+#envtools button{position:static;padding:10px 13px;font-size:11px;background:#070c19cd}
+#stick{display:none;bottom:6%;left:7%;width:110px;height:110px;border-radius:50%;border:1px solid #fff8}
+#knob{margin:34px;border-radius:50%;width:40px;height:40px;background:#fff9}
+@media(pointer:coarse),(max-width:850px){#stick{display:block}#hint{display:none}#hud{font-size:12px;padding:7px 10px}#cast{font-size:10px;padding:10px;min-width:110px}}
+@media(max-height:570px){#hud,#leave{top:18%}.play .brand{visibility:hidden}}
+
+/* Landing page and world selection */
+body{--a:#ff9e52;overflow:hidden;background:#06090e;font-family:Inter,"Helvetica Neue",Arial,sans-serif}
+#veil{background:linear-gradient(90deg,#02070dcc,transparent 62%),linear-gradient(#02050852,transparent 24%,transparent 55%,#030609fa)}
+header{top:4.25dvh}
+.brand{font:750 13px Arial;letter-spacing:2.7px}
+.brand svg{width:38px}
+button,a{transition:color .18s,border-color .18s,background .18s,transform .18s}
+button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+nav button,#controls button,dialog{backdrop-filter:blur(15px)}
+nav button{background:#050a1099;border-color:#ffffff4a}
+#menu{border-radius:24px;gap:19px}
+main{top:43%;width:88%}
+h1{font:1000 min(9vw,13dvh)/.87 "Arial Black","Helvetica Neue",Arial,sans-serif;letter-spacing:-.072em;margin:2.7dvh 0 2.3dvh;transform:scaleX(.82);color:#fff9ef}
+h1 b{font-weight:1000;letter-spacing:-.06em;background:linear-gradient(#ffbc73,#fc782d);background-clip:text;color:transparent}
+main p{font-size:clamp(14px,1.18vw,19px);color:#e2e3e4;line-height:1.56;margin:0 0 2.7dvh}
+.cta{background:linear-gradient(115deg,#ffb96e,#ff8e3d);padding:18px 24px;border-radius:4px;letter-spacing:1.5px;box-shadow:0 6px 30px #fc7b1d26}
+.cta:hover{transform:translateY(-2px)}
+.cta span{transition:transform .25s}.cta:hover span{transform:translateX(5px)}
+footer{bottom:4.5dvh}
+footer .row small{color:#e5e5e6;letter-spacing:2px}
+#count,.track{display:flex;align-items:center;gap:7px}.track{gap:4px;margin-left:7px}
+.track i{width:16px;height:3px;background:#ffffff42}.track .lit{background:var(--a)}
+#cards{gap:clamp(8px,1vw,20px)}
+#cards button{height:clamp(95px,15dvh,176px);border-color:#ffffff36;border-radius:7px;padding:clamp(10px,1.18vw,20px);font-size:clamp(15px,1.38vw,23px);letter-spacing:-.03em}
+#cards button:before{background:linear-gradient(0deg,#02060af7,transparent 93%),var(--img) center/cover}
+#cards button:after{content:"";position:absolute;bottom:0;left:0;width:25%;height:2px;background:var(--c);transition:width .3s}
+#cards button:hover:after,#cards button:focus-visible:after{width:100%}
+#cards em{position:absolute;top:9px;right:11px;font:600 10px monospace;letter-spacing:1px;text-shadow:0 1px 4px #000}
+#cards small{font-size:clamp(9px,.76vw,12px);letter-spacing:1.4px;text-shadow:0 1px 4px black;color:color-mix(in srgb,var(--c),white 26%)}
+dialog{background:linear-gradient(135deg,#171c23f5,#080d14f7);padding:clamp(16px,3vw,36px);box-shadow:0 28px 100px #000a}
+dialog .row{margin-bottom:20px}
+dialog button:not(.cta),dialog a{letter-spacing:1px;background:#ffffff06;border-color:#ffffff21}
+dialog button:hover{background:#ffffff10;border-color:var(--a)}
+dialog p{font-size:16px;color:#e1e2e5}
+dialog button small{font-size:9px;letter-spacing:.7px}
+dialog .row button{padding:12px}
+/* The game overlay keeps the center clear for the player. */
+.play{--a:var(--world)}
+.play header{top:3dvh}
+.play #view{animation:arrive .55s ease-out}
+@keyframes arrive{from{opacity:0;filter:blur(7px)}to{opacity:1;filter:none}}
+#hud{top:calc(3dvh + 64px);border-radius:3px 10px 10px 3px;background:linear-gradient(105deg,#040914ee,#0b131edd);backdrop-filter:blur(12px);font:13px Arial;width:285px;padding:15px 17px}
+#hud strong{display:block;margin:6px 0;font-size:21px;letter-spacing:-.5px}
+#hud div{color:#ced5de;line-height:1.4}
+#progress{position:absolute;right:14px;top:15px;font:bold 13px monospace}
+#progress:before{content:'◆ ';color:var(--world)}
+#leave,#envtools{top:calc(3dvh + 64px)}
+#controls button,#hint{border-radius:6px;background:#070d17c9}
+#controls button{min-height:42px;justify-content:center}
+#leave{width:44px;padding:0}
+#envtools{right:calc(5% + 52px)}
+#hint{font:12px Arial;color:#efefef;padding:14px}
+kbd{background:#ffffff13;border:1px solid #ffffff44;border-radius:4px;padding:5px;margin:0 4px 0 12px;font:600 11px monospace}
+kbd:first-child{margin-left:0}
+#controls #cast{background:var(--world);color:#07111a;border:none;letter-spacing:1px}
+#controls #cast:hover{background:white}
+#stick{background:radial-gradient(#08132241,#02060a91);border-color:#ffffff61}
+#knob{background:var(--world);box-shadow:0 0 18px #0006}
+@media(max-width:850px){
+ #cards{overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:3px}
+ #cards button{flex:0 0 156px;scroll-snap-align:start}
+ #hud{width:235px;padding:12px;font-size:12px}
+ #hud strong{font-size:17px}
+ #progress{top:11px}
+}
+@media(max-width:720px){
+ .brand{font-size:0;gap:0}
+ header{top:2.8dvh}
+ #scene{background-position:69% center}
+ #veil{background:linear-gradient(#03070c70,transparent 21%,#03070c4d 38%,#03070ce0 69%,#03070cff)}
+ main{top:auto;bottom:24dvh;transform:none}
+ h1{font-size:min(15.5vw,10dvh);margin:1.7dvh 0}
+ main p{font-size:13px;max-width:340px;margin-bottom:2dvh}
+ .cta{padding:16px 19px}
+ footer{bottom:3dvh}
+ footer .row small{font-size:9px;letter-spacing:1px}
+ #cards{margin-top:9px}
+ #cards button{height:clamp(76px,12dvh,118px)}
+ .track{display:none}
+ #hud{top:calc(3dvh + 55px);max-width:59%;font-size:11px;padding:10px}
+ #hud small{letter-spacing:1px;font-size:9px}
+ #progress{right:9px;font-size:11px}
+ #envtools{top:calc(3dvh + 55px);right:5%;flex-direction:column;gap:5px}
+ #envtools button{padding:8px;font-size:9px;min-height:35px}
+ .play #menu{font-size:0;gap:0;width:42px;height:42px;justify-content:center}
+ .play #menu span{font-size:16px}
+ .play nav{margin-right:52px}
+ #leave{top:3dvh}
+ #controls #cast{max-width:42vw}
+ dialog button{padding:13px 9px;font-size:10px}
+}
+@media(max-height:600px){
+ main{top:43%;bottom:auto;transform:translateY(-50%)}
+ main p,.label{display:none}
+ h1{font-size:10dvh;margin:10px 0}
+ footer{bottom:2dvh}
+ #cards button{height:16dvh;padding:7px;font-size:13px}
+ #cards em{display:none}
+ #cards small{margin-bottom:2px}
+ #cards{margin-top:5px}
+ #hud{top:3dvh;width:195px;padding:9px;font-size:10px}
+ #hud strong{font-size:15px;margin:3px 0}
+ #hud div{display:none}
+ #envtools{top:calc(3dvh + 48px)}
+ #hint{display:none}
+ .cta{padding:12px 16px}
+ #stick{transform:scale(.75);transform-origin:left bottom}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+.inspecting #hud,.inspecting #controls :is(#stick,#jump,#cast,#hint,#weatherbtn,#daynight){display:none}
+.inspecting #envtools{flex-direction:row}
+.inspecting #controls:after{content:'Drag to rotate   ·   Scroll to zoom';position:absolute;bottom:4%;left:50%;transform:translateX(-50%);white-space:pre;background:#070c19cc;border-radius:6px;padding:12px 15px;font:12px monospace}
+@media(max-width:720px){.inspecting #controls:after{content:'Drag to rotate'}}
