@@ -1,0 +1,245 @@
+// Both halves of the drape and the actors share an orthographic stage.
+// The same edge function drives the cloth vertices and the actors' grips.
+function createEntrance(){
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const scene3=new T.Scene(),camera=new T.OrthographicCamera(-3,3,2.1,-2.1,.1,25)
+ const controller=new AbortController(),actors=[],panels=[]
+ let started=null,closed=false,ready=false,lastDraw=-1,width=0,height=0,half=3,scale=1
+ const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
+ const skip=document.getElementById('skipIntro')
+ const clicks=[enterBtn,document.getElementById('stageTitle')]
+ let arrivals=null,curtainReleased=false
+ function releaseCurtain(){
+  if(curtainReleased)return
+  curtainReleased=true
+  for(const actor of actors){
+   actor.rig.root.removeFromParent()
+   stagedModels.set(actor.index,actor.rig)
+  }
+  disposeObject(scene3)
+  scene3.clear()
+  panels.length=actors.length=0
+  renderer?.renderLists?.dispose()
+ }
+ function end(){
+  if(closed)return
+  closed=true;controller.abort()
+  introActive=false;introOverlay.hidden=true
+  if(view.parentNode===introOverlay)fx.before(view)
+  releaseCurtain()
+  arrivals?.dispose()
+  arrivals=null
+  cards.scrollLeft=0
+  document.body.classList.remove('assembling')
+  document.body.style.removeProperty('--arrival-dim')
+  document.querySelector('main').inert=false
+  document.querySelector('header').inert=false
+  document.querySelector('footer').inert=false
+  start.focus({preventScroll:true})
+ }
+ function open(){
+  if(!ready||started!==null)return
+  try{ac??=new AudioContext();on=true;sound.setAttribute('d','M16 7q5 5 0 10M19 4q8 8 0 16');tone(132,.48,'sine',.07)}catch{}
+  if(reduced||!panels.length)return end()
+  started=performance.now();introOverlay.classList.add('opening')
+  enterBtn.disabled=true
+ }
+ skip.onclick=end
+ for(const button of clicks)button.onclick=open
+ for(const tag of ['header','main','footer'])document.querySelector(tag).inert=true
+ function fallback(){
+  ready=true;enterBtn.disabled=false;loadPct.textContent='';introOverlay.classList.add('flat')
+ }
+ const floor=-1.31
+ let duration=3
+ // The near hand takes the upper grip. The lower one braces the hem.
+ function gripHeight(side,near){
+  return floor+scale*((near?1.43:1.15)-side*.055)
+ }
+ function pin(y,t,side=0){
+  const low=gripHeight(side,false),high=gripHeight(side,true)
+  const lag=Math.min(.44,Math.max(0,low-y,y-high)*.19)
+  const u=T.MathUtils.clamp((t-.32-lag)/duration,0,1)
+  // Ease into a steady walking pace and ease out beyond the frame.
+  const ramp=.18
+  const progress=u<ramp?u*u/(2*ramp):u>1-ramp?1-ramp-(1-u)**2/(2*ramp):u-ramp/2
+  return (half+.18)*progress/(1-ramp)
+ }
+ function curtain(side){
+  const geo=new T.PlaneGeometry(1,4.4,104,52)
+  const material=new T.ShaderMaterial({
+   side:T.DoubleSide,
+   vertexShader:`
+   varying vec2 cloth;
+   varying float ridges;
+   void main(){
+    cloth=uv;
+    ridges=position.z;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+   fragmentShader:`
+   varying vec2 cloth;
+   varying float ridges;
+   void main(){
+    float x=cloth.x,y=cloth.y;
+    float fiber=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.545);
+    float gathered=smoothstep(.1,.45,ridges);
+    float shading=mix(ridges,.055*cos(x*145.+y*54.),gathered);
+    float velvet=0.57+0.39*smoothstep(-.09,.08,shading)+.065*fiber;
+    float light=1.-.68*pow(abs(y-.64)*1.22,2.)-.25*x;
+    vec3 red=mix(vec3(.29,.006,.032),vec3(.995,.116,.15),clamp(velvet*light,0.,1.));
+    red+=vec3(.15,.045,.03)*exp(-abs(shading-.074)*95.)*light;
+    red*=.61+.39*smoothstep(0.,.025,x);
+    red+=vec3(.62,.32,.14)*(1.-smoothstep(.0004,.0022,abs(x-.005)));
+    gl_FragColor=vec4(red,1.);
+   }`
+  })
+  const panel=mesh(scene3,geo,material)
+  panel.frustumCulled=false;panels.push({geo,side})
+ }
+ function drape({geo,side},t){
+  const {position,uv}=geo.attributes
+  for(let row=0;row<=52;row++){
+   const y=position.getY(row*105),edge=pin(y,t,side),span=half+.22-edge
+   const dy=(y-gripHeight(side,true))/scale,lower=(y-gripHeight(side,false))/scale
+   const pinch=Math.exp(-dy*dy*57),brace=Math.exp(-lower*lower*68)
+   const depth=.74+(.19*pinch-.2*brace)*scale
+   for(let col=0;col<=104;col++){
+    const j=row*105+col,u=uv.getX(j)
+    const wave=half*22*u+side*.25+y*.46+Math.sin(y*2+u*6)*.51+edge*1.65
+    const fold=.065*Math.cos(wave)+.022*Math.cos(2.1*wave+.8)+.012*Math.sin(.45*wave)
+    const x=span*u,dist=x/scale
+    const gather=Math.exp(-dist*dist*19-Math.max(0,Math.max(dy,-lower))**2*6)
+    const tension=Math.sin(32*Math.hypot(dist*.63,Math.min(Math.abs(dy),Math.abs(lower))))*.035
+    position.setX(j,side*(edge+x-.004+.015*scale*gather*(pinch+brace)*ease(t/.4)))
+    position.setZ(j,fold*(1-gather)+gather*(depth+tension))
+   }
+  }
+  position.needsUpdate=true
+ }
+ function rotateToward(bone,child,destination){
+  const origin=bone.getWorldPosition(V())
+  const before=child.getWorldPosition(V()).sub(origin).normalize()
+  const after=destination.clone().sub(origin).normalize()
+  const world=bone.getWorldQuaternion(new T.Quaternion())
+  const delta=new T.Quaternion().setFromUnitVectors(before,after)
+  bone.quaternion.copy(bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(delta).multiply(world)).normalize()
+ }
+ // Analytic two-link solve with the elbow/knee plane fixed by a pole.
+ function reach(start,joint,tip,goal,pole){
+  const base=start.getWorldPosition(V()),mid=joint.getWorldPosition(V())
+  const a=base.distanceTo(mid),b=mid.distanceTo(tip.getWorldPosition(V()))
+  const axis=goal.clone().sub(base),d=T.MathUtils.clamp(axis.length(),Math.abs(a-b)+.001,a+b-.001)
+  axis.normalize()
+  const along=(a*a-b*b+d*d)/(2*d)
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+  const hinge=base.addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)))
+  rotateToward(start,joint,hinge);rotateToward(joint,tip,goal)
+ }
+ function animateActor({actor,rig,side,shadow},t,clock){
+  const force=ease(t/.38),edge=pin(gripHeight(side,true),t,side)
+  const stepLength=side<0?.35:.38,phase=edge/(scale*stepLength)
+  const stride=Math.sin(phase*pi),breath=Math.sin(clock*.002+side)
+  const stance=.465-(side>0?.033:.012)*force
+  actor.scale.setScalar(scale)
+  actor.position.set(side*(edge+scale*stance),floor+scale*(-.055-.052*force+.029*stride*stride+.005*breath),.74)
+  actor.rotation.y=pi-side*(1.08+.28*force)
+  shadow.position.set(actor.position.x,floor,.38)
+  shadow.scale.set(1.45*scale,.17*scale,1)
+  rig.stagePose(side,stride,force,breath)
+  actor.updateMatrixWorld(true)
+  const b=rig.bones
+  for(const letter of ['l','r']){
+   const near=(letter==='l')===(side>0),sign=near?1:-1
+   // One foot is stationary in stage space while the other passes it.
+   const cycle=phase+(near?0:1),local=cycle%2
+   const step=2*Math.floor(cycle/2)-(near?0:1)+2*ease(local)-.5
+   const lift=local<1?Math.sin(pi*local)**2:0
+   const foot=b[letter+'Foot'],flat=foot.getWorldQuaternion(new T.Quaternion())
+   const ankle=V(side*scale*(.5+step*stepLength),floor+scale*((side>0?.114:.12)+.105*lift),.74+sign*.15*scale)
+   reach(b[letter+'Hip'],b[letter+'Knee'],foot,ankle,V(-side,0,.28*sign))
+   foot.quaternion.copy(foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(flat))
+   const wrist=b[letter+'Hand'],y=gripHeight(side,near),z=.74+sign*.195*scale
+   const goal=V(side*(edge+(side>0?.097:.133)*scale),y,z+.042*scale)
+   reach(b[letter+'Arm'],b[letter+'Elbow'],wrist,goal,V(side*.24,-1,sign*.48))
+   // Align the knuckles with the cloth, independently of elbow rotation.
+   const knuckle=b[letter+'Knuckles']||wrist.children.find(o=>o.name.includes('Middle1'))
+   if(knuckle)rotateToward(wrist,knuckle,V(side*(edge+.023*scale),y+.016*scale,z+.03*scale))
+  }
+ }
+ function draw(clock){
+  if(closed)return
+  if(arrivals){
+   if(arrivals.draw(clock))end()
+   return
+  }
+  if(!panels.length)return
+  const resized=w!==width||h!==height
+  if(!resized&&started===null&&lastDraw>=0&&(reduced||clock-lastDraw<60))return
+  lastDraw=clock
+  if(resized){
+   width=w;height=h;half=2.1*w/h;scale=Math.min(1.09,half/1.19)
+   duration=Math.max(2.1,Math.min(4.8,(half+.18)/(1.17*scale)))
+   camera.left=-half;camera.right=half;camera.updateProjectionMatrix()
+   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt(1450000/(w*h))))
+   renderer.setSize(w,h,false)
+  }
+  const t=started===null?0:Math.max(0,(clock-started)/1000)
+  if(t>duration+.83){
+   releaseCurtain()
+   document.body.classList.add('assembling')
+   arrivals=createArrivals(clock)
+   arrivals.draw(clock)
+   return
+  }
+  if(resized||started!==null)for(const panel of panels)drape(panel,t)
+  if(started!==null)introOverlay.style.setProperty('--split',pin(1.28,t)/half*50+'vw')
+  for(const actor of actors)animateActor(actor,t,clock)
+  renderer.render(scene3,camera)
+ }
+ async function prepare(){
+  try{
+   if(!view.getContext('webgl2',{alpha:true,antialias:false}))return fallback()
+   renderer=new T.WebGLRenderer({canvas:view,alpha:true,antialias:false,powerPreference:'high-performance'})
+   renderer.outputColorSpace=T.SRGBColorSpace
+   renderer.setClearColor(0,0)
+   introOverlay.prepend(view)
+   camera.position.z=8
+   scene3.add(new T.HemisphereLight(0xfff4ef,0xff9191,1.8))
+   for(const [x,y,z,power] of [[-3,4,4,3],[4,2,3,2.6],[0,3,-3,4]]){
+    const light=new T.DirectionalLight(x<0?0xffe1b1:0xd9eaff,power)
+    light.position.set(x,y,z);scene3.add(light)
+   }
+   curtain(-1);curtain(1)
+   const results=await Promise.allSettled([0,1].map(async index=>{
+    const rig=await loadGLB(index,controller.signal)
+    if(closed){disposeObject(rig.root);return}
+    const actor=group(scene3)
+    actor.add(rig.root)
+    const shadow=mesh(scene3,new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+     transparent:true,depthWrite:false,
+     vertexShader:`varying vec2 p; void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+     fragmentShader:`varying vec2 p; void main(){gl_FragColor=vec4(.04,0.,.008,.87*(1.-smoothstep(.0,.5,length(p))));}`
+    }))
+    actors.push({actor,rig,shadow,index,side:index?1:-1})
+    loadPct.textContent=actors.length===1?'Preparing the opening…':''
+    lastDraw=-1
+   }))
+   if(closed)return
+   if(results.some(r=>r.status==='rejected'))console.warn('One opening model could not be loaded')
+   ready=true;enterBtn.disabled=false;loadPct.textContent=''
+   // Decode the remaining cast during the curtain sequence. A slow mesh
+   // can use the procedural skeleton without delaying the procession.
+   if(!reduced)for(const index of [2,3,4]){
+    if(closed)return
+    try{
+     const rig=await loadGLB(index,controller.signal)
+     if(closed){disposeObject(rig.root);return}
+     stagedModels.set(index,rig)
+    }catch(error){if(!closed)console.warn('Using lightweight entrance actor',index,error)}
+   }
+  }catch(error){console.warn('Static opening',error);fallback()}
+ }
+ prepare()
+ return {draw}
+}

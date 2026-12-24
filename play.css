@@ -2,132 +2,131 @@
 .play #view,.play #controls{display:block}
 #view{position:fixed;inset:0;touch-action:none;pointer-events:auto;width:100%;height:100%}
 .play #fx{pointer-events:none;z-index:1}
-header,#hud,#controls{z-index:2}
-#hud{top:13%;left:5%;right:auto;background:#070d19da;border-left:3px solid var(--world);padding:12px 18px;text-align:left;font:bold 14px monospace;line-height:1.6}
-#hud small{color:var(--world)}
+header,#hud,#controls,#ironhud{z-index:2}
+#hud{top:12%;left:5%;right:auto;background:#070d19da;border-left:3px solid var(--world);padding:12px 18px;text-align:left;font:bold 13px monospace;line-height:1.55;max-width:340px;border-radius:0 8px 8px 0}
+#hud small{color:var(--world);display:block;margin-top:2px}
 #controls{position:fixed;inset:0;pointer-events:none;user-select:none}
 #controls button,#stick{pointer-events:auto;position:absolute;touch-action:none;background:#070c19cd}
-#cast{bottom:6%;right:5%;border-color:var(--world);color:var(--world);height:58px;min-width:140px;justify-content:center}
+#cast{bottom:6%;right:5%;border-color:var(--world);color:var(--world);height:58px;min-width:145px;justify-content:center}
 #jump{bottom:calc(6% + 70px);right:5%}
-#hint{position:absolute;bottom:7%;left:5%;padding:12px;background:#070c19cc;border-radius:6px;font:13px monospace}
-#leave{top:13%;right:5%}
-#envtools{position:absolute;top:13%;right:calc(5% + 66px);display:flex;gap:8px;pointer-events:auto}
+#interact{bottom:15%;left:50%;transform:translateX(-50%);border-color:var(--world);color:#fff;background:#08101ee6;padding:13px 22px;box-shadow:0 0 24px #000a}
+#hint{position:absolute;bottom:6%;left:5%;padding:10px 14px;background:#070c19cc;border-radius:6px;font:12px monospace}
+#leave{top:12%;right:5%}
+#envtools{position:absolute;top:12%;right:calc(5% + 66px);display:flex;gap:8px;pointer-events:auto}
 #envtools button{position:static;padding:10px 13px;font-size:11px;background:#070c19cd}
 #stick{display:none;bottom:6%;left:7%;width:110px;height:110px;border-radius:50%;border:1px solid #fff8}
 #knob{margin:34px;border-radius:50%;width:40px;height:40px;background:#fff9}
-@media(pointer:coarse),(max-width:850px){#stick{display:block}#hint{display:none}#hud{font-size:12px;padding:7px 10px}#cast{font-size:10px;padding:10px;min-width:110px}}
-@media(max-height:570px){#hud,#leave{top:18%}.play .brand{visibility:hidden}}
 
-/* Landing page and world selection */
-body{--a:#ff9e52;overflow:hidden;background:#06090e;font-family:Inter,"Helvetica Neue",Arial,sans-serif}
-#veil{background:linear-gradient(90deg,#02070dcc,transparent 62%),linear-gradient(#02050852,transparent 24%,transparent 55%,#030609fa)}
-header{top:4.25dvh}
-.brand{font:750 13px Arial;letter-spacing:2.7px}
-.brand svg{width:38px}
-button,a{transition:color .18s,border-color .18s,background .18s,transform .18s}
-button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
-nav button,#controls button,dialog{backdrop-filter:blur(15px)}
-nav button{background:#050a1099;border-color:#ffffff4a}
-#menu{border-radius:24px;gap:19px}
-main{top:43%;width:88%}
-h1{font:1000 min(9vw,13dvh)/.87 "Arial Black","Helvetica Neue",Arial,sans-serif;letter-spacing:-.072em;margin:2.7dvh 0 2.3dvh;transform:scaleX(.82);color:#fff9ef}
-h1 b{font-weight:1000;letter-spacing:-.06em;background:linear-gradient(#ffbc73,#fc782d);background-clip:text;color:transparent}
-main p{font-size:clamp(14px,1.18vw,19px);color:#e2e3e4;line-height:1.56;margin:0 0 2.7dvh}
-.cta{background:linear-gradient(115deg,#ffb96e,#ff8e3d);padding:18px 24px;border-radius:4px;letter-spacing:1.5px;box-shadow:0 6px 30px #fc7b1d26}
-.cta:hover{transform:translateY(-2px)}
-.cta span{transition:transform .25s}.cta:hover span{transform:translateX(5px)}
-footer{bottom:4.5dvh}
-footer .row small{color:#e5e5e6;letter-spacing:2px}
-#count,.track{display:flex;align-items:center;gap:7px}.track{gap:4px;margin-left:7px}
-.track i{width:16px;height:3px;background:#ffffff42}.track .lit{background:var(--a)}
-#cards{gap:clamp(8px,1vw,20px)}
-#cards button{height:clamp(95px,15dvh,176px);border-color:#ffffff36;border-radius:7px;padding:clamp(10px,1.18vw,20px);font-size:clamp(15px,1.38vw,23px);letter-spacing:-.03em}
-#cards button:before{background:linear-gradient(0deg,#02060af7,transparent 93%),var(--img) center/cover}
-#cards button:after{content:"";position:absolute;bottom:0;left:0;width:25%;height:2px;background:var(--c);transition:width .3s}
-#cards button:hover:after,#cards button:focus-visible:after{width:100%}
-#cards em{position:absolute;top:9px;right:11px;font:600 10px monospace;letter-spacing:1px;text-shadow:0 1px 4px #000}
-#cards small{font-size:clamp(9px,.76vw,12px);letter-spacing:1.4px;text-shadow:0 1px 4px black;color:color-mix(in srgb,var(--c),white 26%)}
-dialog{background:linear-gradient(135deg,#171c23f5,#080d14f7);padding:clamp(16px,3vw,36px);box-shadow:0 28px 100px #000a}
-dialog .row{margin-bottom:20px}
-dialog button:not(.cta),dialog a{letter-spacing:1px;background:#ffffff06;border-color:#ffffff21}
-dialog button:hover{background:#ffffff10;border-color:var(--a)}
-dialog p{font-size:16px;color:#e1e2e5}
-dialog button small{font-size:9px;letter-spacing:.7px}
-dialog .row button{padding:12px}
-/* The game overlay keeps the center clear for the player. */
-.play{--a:var(--world)}
-.play header{top:3dvh}
-.play #view{animation:arrive .55s ease-out}
-@keyframes arrive{from{opacity:0;filter:blur(7px)}to{opacity:1;filter:none}}
-#hud{top:calc(3dvh + 64px);border-radius:3px 10px 10px 3px;background:linear-gradient(105deg,#040914ee,#0b131edd);backdrop-filter:blur(12px);font:13px Arial;width:285px;padding:15px 17px}
-#hud strong{display:block;margin:6px 0;font-size:21px;letter-spacing:-.5px}
-#hud div{color:#ced5de;line-height:1.4}
-#progress{position:absolute;right:14px;top:15px;font:bold 13px monospace}
-#progress:before{content:'◆ ';color:var(--world)}
-#leave,#envtools{top:calc(3dvh + 64px)}
-#controls button,#hint{border-radius:6px;background:#070d17c9}
-#controls button{min-height:42px;justify-content:center}
-#leave{width:44px;padding:0}
-#envtools{right:calc(5% + 52px)}
-#hint{font:12px Arial;color:#efefef;padding:14px}
-kbd{background:#ffffff13;border:1px solid #ffffff44;border-radius:4px;padding:5px;margin:0 4px 0 12px;font:600 11px monospace}
-kbd:first-child{margin-left:0}
-#controls #cast{background:var(--world);color:#07111a;border:none;letter-spacing:1px}
-#controls #cast:hover{background:white}
-#stick{background:radial-gradient(#08132241,#02060a91);border-color:#ffffff61}
-#knob{background:var(--world);box-shadow:0 0 18px #0006}
-@media(max-width:850px){
- #cards{overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:3px}
- #cards button{flex:0 0 156px;scroll-snap-align:start}
- #hud{width:235px;padding:12px;font-size:12px}
- #hud strong{font-size:17px}
- #progress{top:11px}
+#introOverlay{position:fixed;inset:0;z-index:20;overflow:hidden;text-align:center;background:repeating-linear-gradient(90deg,#80091c,#c42136 4%,#880d20 7%);color:#fff0c9}
+#introOverlay.opening{background:transparent}
+#introOverlay #view{display:block;position:absolute;inset:0;pointer-events:none}
+#stageTitle{position:absolute;inset:0;cursor:pointer;pointer-events:auto}
+.titleHalf{position:absolute;inset:0;padding-top:6.8vh;pointer-events:none}
+.titleHalf strong{display:block;font:1000 min(15vw,18vh)/1 Impact,"Arial Narrow",sans-serif;letter-spacing:-.035em;transform:scaleY(1.18);text-shadow:0 .038em #6d081b,0 .07em .1em #3d000c50}
+.titleHalf em{display:block;position:relative;margin-top:-.12em;transform:rotate(-5deg);font:italic 600 clamp(18px,4vw,4.6vh)/1 "Snell Roundhand","Brush Script MT",cursive;letter-spacing:-.04em;color:#fff2cb;text-shadow:0 3px 4px #510414}
+.leftTitle{clip-path:inset(0 50% 0 0);transform:translateX(calc(-1 * var(--split,0px)))}
+.rightTitle{clip-path:inset(0 0 0 50%);transform:translateX(var(--split,0px))}
+.introActions{position:absolute;bottom:4.3%;width:100%;display:grid;justify-items:center;gap:10px;transition:opacity .22s}
+#enterBtn{background:#fff0c9;color:#4e0a14;border-radius:40px;font:800 13px Arial;letter-spacing:.15em;padding:15px 29px;box-shadow:0 6px 25px #49021177}
+#enterBtn span{font-size:20px;line-height:1}
+#enterBtn:disabled{opacity:.5;cursor:progress}
+#loadPct{min-height:13px;color:inherit;font:11px monospace}
+#skipIntro{position:absolute;right:3%;top:3%;border:0;background:transparent;font-size:10px;color:inherit;padding:7px}
+.opening .introActions{opacity:0;pointer-events:none}
+#introOverlay.flat.opening{display:none}
+@media(max-aspect-ratio:3/4){.titleHalf{padding-top:17vh}.titleHalf strong{transform:scaleY(1.48)}.titleHalf em{margin-top:4vh;font-size:6vw}.introActions{bottom:6%}}
+@media(max-height:540px){.introActions{bottom:0;gap:2px}#enterBtn{padding:7px 18px;font-size:11px}}
+
+/* Iron Man Helmet HUD */
+#ironhud{position:fixed;inset:0;pointer-events:none;font:bold 11px monospace;color:#7dd3fc;text-shadow:0 0 8px #0284c7}
+.ih-ring{position:fixed;left:50%;top:50%;width:min(320px,64vw);height:min(320px,64vw);transform:translate(-50%,-50%);border:1px dashed #38bdf844;border-radius:50%;box-shadow:inset 0 0 40px #0284c718}
+.ih-left{position:fixed;left:5%;top:50%;transform:translateY(-50%);background:#04122288;border-left:2px solid #38bdf8;padding:10px 12px;line-height:1.7}
+.ih-right{position:fixed;right:5%;top:50%;transform:translateY(-50%);background:#04122288;border-right:2px solid #38bdf8;padding:10px 12px;text-align:right;line-height:1.7}
+
+@media(pointer:coarse),(max-width:850px){#stick{display:block}#hint,.ih-left,.ih-right{display:none}#hud{font-size:12px;padding:7px 10px}#cast{font-size:10px;padding:10px;min-width:110px}}
+@media(max-height:570px){#hud,#leave,#envtools{top:18%}.play .brand{visibility:hidden}}
+#modelStatus{position:fixed;z-index:4;bottom:23%;left:50%;transform:translateX(-50%);background:#070d1dee;padding:10px 15px;font:12px monospace;white-space:nowrap;border-bottom:2px solid var(--world);pointer-events:none}
+.inspecting #hud,.inspecting #ironhud,.inspecting #controls :is(#stick,#jump,#cast,#interact,#hint,#weatherbtn,#daynight){display:none!important}
+.inspecting #controls:after{content:'Drag to rotate  ·  Scroll to zoom';position:absolute;bottom:4%;left:50%;transform:translateX(-50%);white-space:pre;background:#070c19cc;border-radius:6px;padding:12px 15px;font:12px monospace}
+@media(max-width:760px){
+ #hud{max-width:57%;top:calc(3dvh + 55px)}
+ #leave{top:calc(3dvh + 55px);right:4%;padding:10px}
+ #envtools{top:calc(3dvh + 100px);right:4%;flex-direction:column;gap:4px}
+ #envtools button{padding:10px 9px;font-size:9px}
+ .inspecting #controls:after{content:'Drag to rotate'}
+ #interact{bottom:26%;font-size:10px;width:70%;justify-content:center}
+}
+#roofZip{bottom:calc(6% + 128px);right:5%}.inspecting #roofZip{display:none}
+#extra,#liftDown{right:5%;bottom:calc(6% + 126px);border-color:var(--world);font-size:11px;padding:12px 16px}
+#roofZip:not([hidden])~#jump{bottom:calc(6% + 70px)}
+#controls:has(#roofZip:not([hidden])) #extra,#liftDown{bottom:calc(6% + 184px)}
+
+.inspecting :is(#extra,#liftDown){display:none!important}
+@media(max-height:570px){#liftDown,#controls:has(#roofZip:not([hidden])) #extra{right:calc(5% + 130px);bottom:6%}}
+@media(max-width:570px){#extra,#liftDown{padding:10px}#hud{font-size:10px}}
+#secondary{bottom:calc(6% + 70px);right:calc(5% + 108px);font-size:11px;padding:11px 14px}
+.inspecting #secondary{display:none!important}
+@media(max-width:600px){#secondary{right:calc(5% + 88px)}#interact{bottom:35%;font-size:10px;padding:7px 11px}}
+
+
+
+
+@media(max-width:760px){#controls #jump{font-size:11px;padding:11px 13px}}
+#envtools #fightBtn{background:#f5dfbc;color:#23160f;border:1px solid #ffe4b6;box-shadow:0 2px 18px #09071155}
+.inspecting #fightBtn,.cinematic #controls,.cinematic header{display:none!important}
+#cinema{position:fixed;inset:0;pointer-events:none;z-index:3;color:#fff3dc;background:linear-gradient(#060606b0,transparent 19%,transparent 77%,#070606bd)}
+#cinema button{pointer-events:auto;font-size:11px;background:#100e0c9e;padding:12px 18px;border:1px solid #fff4d950}
+#sceneTitle{position:absolute;top:5%;left:4%;display:grid;gap:6px}
+#sceneTitle small{font:bold 10px monospace;letter-spacing:.24em;color:#ffb264}
+#sceneTitle strong{font-size:clamp(14px,2vw,23px);letter-spacing:-.03em}
+#sceneBack{position:absolute;right:4%;top:5%}
+#sceneTools{display:flex;position:absolute;right:4%;bottom:5%;gap:8px}
+#sceneProgress{position:absolute;bottom:0;left:0;right:0;height:3px;transform-origin:left;background:#ffb060}
+@media(max-width:970px) and (min-width:761px){#hud{max-width:33%}#envtools{gap:4px}#envtools button{padding:10px 8px;font-size:10px}}
+@media(max-width:600px){#sceneTitle{max-width:54%}#cinema button{font-size:9px;padding:11px}#sceneTools{left:4%;justify-content:center}}
+
+/* The top border is the seat. Keep the art clipped independently so the
+   upper body can extend outside the button and its boots overlap the image. */
+footer{--seat:clamp(88px,min(16.8vh,12.4vw),182px)}
+#cards{margin-top:0;padding-top:calc(var(--seat)*.67)}
+#cards button{overflow:visible;transition:border-color .2s,color .2s}
+#cards button:before{border-radius:inherit}
+#cards button:hover:before{transform:none;filter:brightness(1.18)}
+#cards button:after{content:"";position:absolute;left:69%;top:0;width:calc(var(--seat)*.57);height:calc(var(--seat)*.12);transform:translate(-50%,-40%);background:radial-gradient(ellipse,#05060be0,transparent 69%);pointer-events:none}
+#cards .seat{inset:auto;position:absolute;top:0;left:69%;width:var(--seat);height:var(--seat);transform:translate(-50%,-64%);z-index:1;pointer-events:none;filter:drop-shadow(0 3px 3px #0009);transition:filter .3s}
+#cards button:is(:hover,:focus-visible) .seat{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--c) 52%,transparent)) brightness(1.12)}
+#cards button>div{position:relative;z-index:2}
+#cards button small{text-shadow:0 1px 4px #000}
+main{top:40%}
+@media(min-width:721px) and (max-height:800px){
+ main{top:39%}h1{font-size:min(8.35vw,11.9vh);margin:14px 0}
+ main p{margin-bottom:14px;line-height:1.45}
+}
+@media(max-width:1050px){
+ #cards button{padding:10px}
+ #cards small{font-size:9px;letter-spacing:.75px}
 }
 @media(max-width:720px){
- .brand{font-size:0;gap:0}
- header{top:2.8dvh}
- #scene{background-position:69% center}
- #veil{background:linear-gradient(#03070c70,transparent 21%,#03070c4d 38%,#03070ce0 69%,#03070cff)}
- main{top:auto;bottom:24dvh;transform:none}
- h1{font-size:min(15.5vw,10dvh);margin:1.7dvh 0}
- main p{font-size:13px;max-width:340px;margin-bottom:2dvh}
- .cta{padding:16px 19px}
- footer{bottom:3dvh}
- footer .row small{font-size:9px;letter-spacing:1px}
- #cards{margin-top:9px}
- #cards button{height:clamp(76px,12dvh,118px)}
- .track{display:none}
- #hud{top:calc(3dvh + 55px);max-width:59%;font-size:11px;padding:10px}
- #hud small{letter-spacing:1px;font-size:9px}
- #progress{right:9px;font-size:11px}
- #envtools{top:calc(3dvh + 55px);right:5%;flex-direction:column;gap:5px}
- #envtools button{padding:8px;font-size:9px;min-height:35px}
- .play #menu{font-size:0;gap:0;width:42px;height:42px;justify-content:center}
- .play #menu span{font-size:16px}
- .play nav{margin-right:52px}
- #leave{top:3dvh}
- #controls #cast{max-width:42vw}
- dialog button{padding:13px 9px;font-size:10px}
+ footer{--seat:clamp(72px,12dvh,110px)}
+ main{top:auto;bottom:calc(15dvh + clamp(72px,12dvh,110px) + 18px)}
+ #cards{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x proximity}
+ #cards button{flex:0 0 154px;min-width:154px;scroll-snap-align:start;height:max(84px,11dvh)}
 }
-@media(max-height:600px){
- main{top:43%;bottom:auto;transform:translateY(-50%)}
- main p,.label{display:none}
- h1{font-size:10dvh;margin:10px 0}
- footer{bottom:2dvh}
- #cards button{height:16dvh;padding:7px;font-size:13px}
- #cards em{display:none}
- #cards small{margin-bottom:2px}
- #cards{margin-top:5px}
- #hud{top:3dvh;width:195px;padding:9px;font-size:10px}
- #hud strong{font-size:15px;margin:3px 0}
- #hud div{display:none}
- #envtools{top:calc(3dvh + 48px)}
- #hint{display:none}
- .cta{padding:12px 16px}
- #stick{transform:scale(.75);transform-origin:left bottom}
+@media(max-height:580px){
+ main{top:39%;bottom:auto;transform:translateY(-50%)}footer{--seat:clamp(48px,13vh,73px)}
+ #cards button{height:64px;padding:6px}
+ #cards button small{font-size:8px;margin-bottom:3px}
 }
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
-.inspecting #hud,.inspecting #controls :is(#stick,#jump,#cast,#hint,#weatherbtn,#daynight){display:none}
-.inspecting #envtools{flex-direction:row}
-.inspecting #controls:after{content:'Drag to rotate   ·   Scroll to zoom';position:absolute;bottom:4%;left:50%;transform:translateX(-50%);white-space:pre;background:#070c19cc;border-radius:6px;padding:12px 15px;font:12px monospace}
-@media(max-width:720px){.inspecting #controls:after{content:'Drag to rotate'}}
+
+/* Keep the original cards behind the transparent WebGL transition. */
+body.launching #view{display:block;z-index:10;pointer-events:auto;touch-action:none}
+body.launching :is(header,main,footer,#scene,#veil){pointer-events:none;opacity:var(--menu-light,1)}
+body.launching :is(#modelStatus,#hud,#ironhud,#controls){display:none!important}
+body.launching .departed .seat{visibility:hidden}
+body.launching .departed:after{opacity:0;transition:opacity .4s}
+body:not(.launching) #cards .seat{pointer-events:auto;cursor:pointer;clip-path:inset(0 12%)}
+
+.assembling #stageTitle{display:none}
+.assembling #cards{scroll-snap-type:none}
+.assembling #introOverlay{background:rgba(3,6,13,var(--arrival-dim,0))}
+.assembling #skipIntro{background:#080d17a8}

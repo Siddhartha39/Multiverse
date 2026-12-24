@@ -1,5 +1,5 @@
 const roster=['Spider-Man','Iron Man','Doctor Strange','Hulk','Thor','Vesper']
-let mandalas=[],mjolnir=null
+let mandalas=[],mjolnir=null,glbRig=null
 
 // Smooth anatomical lofted shell from centimetre cross-sections [y, rx, rz, zOffset]
 function shell(parent,material,rows){
@@ -36,6 +36,12 @@ function makeTex(size,draw){
 function seamCurve(parent,m,r,...points){
  const path=new T.CatmullRomCurve3(points.map(a=>V(...a).multiplyScalar(.01)))
  return mesh(parent,new T.TubeGeometry(path,renderer.cpu?6:18,r,renderer.cpu?4:8,false),m)
+}
+
+function softLight(parent,col,intensity=.3,z=0){
+ if(renderer.cpu)return null
+ const l=new T.PointLight(col,intensity,2.5)
+ l.position.z=z;parent.add(l);return l
 }
 
 function buildFace(head,skinMat,eyeCol,hairMat,style){
@@ -139,7 +145,7 @@ function buildHand(elbow,gloveMat,accentMat,s,scale=1){
 }
 
 function outfit(glow){
- drapery=null;thrusters=[];mandalas=[];mjolnir=null
+ drapery=null;thrusters=[];mandalas=[];mjolnir=null;glbRig=null
  if(i===0)return spiderMan(glow)
  if(i===1)return ironMan(glow)
  if(i===2)return doctorStrange(glow)
@@ -369,6 +375,7 @@ function hulk(glow){
   buildHand(elbow,greenSkin,null,s,1.38)
   legs.push([hip,knee,foot]);arms.push([arm,elbow])
  }
+
 }
 
 // 4: THOR (Asgardian armor, crimson cape, bearded Norse face, Mjolnir hammer)
