@@ -404,15 +404,35 @@ function landscape(prop,stone,dark,glow){
   // Rooftop Bio Destination on East Tower
   addStation(13,8.32,0,'About Me · Siddhartha Singh','Ember City Rooftop','<h2>Siddhartha Singh</h2><p>Prefinal-year Computer Science student at PSIT Kanpur (graduating 2028). I build interactive web applications, 3D experiences, and AI-powered security tools that help people spot online threats.</p><a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/">GitHub ↗</a>',glow)
  }else if(i===1){
-  // WORLD 1: IRON MAN — ARC FORGE (Projects · Urban Battleground)
+  // WORLD 1: IRON MAN — ARC FORGE (Projects · Stark Aerospace & R&D Bay)
+  const screenMat=new T.MeshStandardMaterial({color:0x0c2438,emissive:0x1e6091,emissiveIntensity:.7,metalness:.85,roughness:.12})
+  const ledGreen=lit(0x22c55e),ledCyan=lit(0x38bdf8)
+  function buildTechTerminal(x,z,title,subtitle,bodyHtml){
+   const k=group(S,x,0,z)
+   k.lookAt(0,0,z>0?z-4:z+4)
+   block(k,dark,0,.55,0,.78,1.1,.46)
+   block(k,silver,0,1.12,.04,.84,.08,.56).rotation.x=-.35
+   block(k,screenMat,0,1.18,.05,.74,.42,.04).rotation.x=-.35
+   block(k,ledCyan,0,1.4,.12,.74,.02,.03)
+   addStation(x,0,z,title,subtitle,bodyHtml,glow)
+  }
   for(let k=-2;k<=2;k++){
    let z=k*14
    for(let s of [-1,1]){
     windowed(s*13,z,6,7+Math.abs(k)*2,7,stone,true)
-    // Damaged battle debris & alien energy pylons
+    // Realistic Stark server racks, diagnostic consoles & robotic assembly arms (no cartoon crystals)
     if(k!==0){
-     box(dark,s*8.5,.5,z+3,2.2,1,1.6,.4)
-     prop(1,glow,s*7,2.2,z-3,.8,3.6,.8,k,.25)
+     // Brushed-steel server rack cabinet with glass front & status LEDs
+     box(dark,s*7.4,1.3,z+3,1.1,2.6,.95)
+     box(silver,s*7.4,2.62,z+3,1.16,.08,1.0)
+     box(screenMat,s*6.84,1.45,z+3,.04,1.8,.75)
+     box(ledGreen,s*6.82,2.25,z+3.22,.05,.06,.06)
+     box(ledCyan,s*6.82,2.1,z+3.22,.05,.06,.06)
+     // Articulated robotic lab arm on steel pedestal
+     box(dark,s*7.2,.35,z-3,.9,.7,.9)
+     pillar(silver,s*7.2,1.35,z-3,.26,1.3)
+     box(silver,s*6.85,2.1,z-3,1.1,.18,.18,0,-s*.35)
+     box(ledCyan,s*6.35,2.28,z-3,.2,.08,.12)
     }
    }
   }
@@ -461,10 +481,15 @@ function landscape(prop,stone,dark,glow){
    ball(drone,silver,0,0,0,.45,.25,.45);mesh(drone,new T.TorusGeometry(.65,.05,6,18),glow).rotation.x=pi/2
    envAnim.push({o:drone,type:'drone',baseY:drone.position.y,phase:k*1.5})
   }
-  // 3 Aerospace Hologram Project Stations
-  addStation(-6,0,-6,'CyberGuard AI','AI Threat Screening','<h2>CyberGuard AI</h2><p>Screens suspicious links, QR codes, and APKs and explains its risk scores with AI-driven threat analysis.</p><p><b>Stack:</b> Python · FastAPI · React · AI Evaluation</p><a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/Cyberguard-AI">GitHub Repo ↗</a>',glow)
-  addStation(6,0,-6,'Nevermore 3D','Interactive 3D Mansion','<h2>Nevermore 3D Portfolio</h2><p>An interactive 3D mystery mansion where visitors search rooms for clues, restore power, and trace a pattern lock.</p><p><b>Stack:</b> Three.js · WebGL · JavaScript</p><a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/portfolio-nevermore">GitHub Repo ↗</a>',glow)
-  addStation(0,0,10,'BuildForge Collab','Real-Time Tools','<h2>BuildForge Collaboration</h2><p>Placed 2nd at BuildForge with real-time collaborative developer tools and low-latency sync.</p><p><b>Stack:</b> TypeScript · Node.js · WebSockets</p><a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/">View Profile ↗</a>',glow)
+  // 4 Stark Hologram Project Terminals (Resume Projects)
+  buildTechTerminal(-5.5,-8,'CyberGuard AI','Python · React · FastAPI · Scikit-learn · NLP · RAG',
+   '<h2>CyberGuard AI</h2><p><b>Stack:</b> Python, React, FastAPI, Scikit-learn, NLP, RAG</p><ul><li>Built a phishing detector combining URL analysis, ensemble learning, DNS/TLS data, and 64-bit perceptual hashing to flag malicious URLs and brand impersonation.</li><li>Built a SOC copilot using RAG over DNS, TLS, and DOM data to explain threats and suggest fixes.</li><li>Developed a Chrome extension for real-time URL scans and an Android security app, plus Have I Been Pwned & Shannon entropy password checks.</li></ul><a target="_blank" rel="noopener" href="https://cyberguard-aii.vercel.app/">Live Demo ↗</a> <a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/Cyberguard-AI">GitHub ↗</a>')
+  buildTechTerminal(5.5,-8,'SafePath','React · Node.js · Express.js · MongoDB · WebSockets · GPS',
+   '<h2>SafePath</h2><p><b>Stack:</b> React, Node.js, Express.js, MongoDB, WebSockets, GPS</p><ul><li>Built a road safety app letting users report accidents and hazards in real time using GPS and WebSockets.</li><li>Optimized MongoDB queries and reporting workflows to deliver hazard alerts faster.</li></ul><a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/Safepath">GitHub ↗</a>')
+  buildTechTerminal(-5.5,8,'CampusKart','React · Node.js · MongoDB · WebSockets',
+   '<h2>CampusKart</h2><p><b>Stack:</b> React, Node.js, MongoDB, WebSockets</p><ul><li>Built a campus marketplace with image posts, real-time chat, comments, and sharing.</li><li>Created live feeds for internships, placements, campus events, and hackathons using WebSockets.</li></ul><a target="_blank" rel="noopener" href="https://www.campuskart.shop/">Live Demo ↗</a> <a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/campuskart_93">GitHub ↗</a>')
+  buildTechTerminal(5.5,8,'SwasthFarm','HTML · CSS · JavaScript · Firebase · AI Chatbot',
+   '<h2>SwasthFarm</h2><p><b>Stack:</b> HTML, CSS, JavaScript, Firebase, AI chatbot</p><ul><li>Designed a poultry management app to monitor over 10,000 birds and send weather alerts.</li><li>Integrated an AI chatbot to answer farmers’ questions about biosecurity.</li></ul><a target="_blank" rel="noopener" href="https://swasthfarm.netlify.app/">Live Demo ↗</a> <a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/SwasthFarm">GitHub ↗</a>')
  }else if(i===2){
   // WORLD 2: DOCTOR STRANGE — MIRROR RIFT (Skills · Mirror Dimension)
   for(let k of [-14,14])for(let s of [-1,1]){
@@ -714,7 +739,7 @@ function attachLine(){
  if(active){releaseWeb();return}
  const p=avatar.position
  let forward=V(0,0,Math.cos(yaw)>=0?-1:1)
- if(p.z*forward.z>44)forward.negate()
+ if(p.z*forward.z>39)forward.negate()
  const anchor=nextLedge(p,forward,0)||nextLedge(p,forward,1)
  if(!anchor){cast.textContent='Move below rooftops';return}
  startWeb(anchor)
@@ -736,7 +761,7 @@ function transferWeb(p){
  swing.hit=next.hit;castAge=next.age;swing.next=null
  swing.side=Math.sign(next.anchor.x)
  if(next.turn){
-  swing.turn={age:0,yaw,sign:swing.side}
+  swing.turn={age:0,sign:swing.side,progress:0}
  }
  loadLine(p)
 }
@@ -815,12 +840,15 @@ function cityMotion(p,v,d){
   const turn=swing.turn
   turn.age+=d
   const u=Math.min(1,turn.age/1.83)
-  yaw=turn.yaw-turn.sign*swing.forward.z*pi*T.MathUtils.smoothstep(u,0,1)
+  const progress=T.MathUtils.smoothstep(u,0,1)
+  // Apply the change in heading, retaining drag and gyro input.
+  yaw-=turn.sign*swing.forward.z*pi*(progress-turn.progress)
+  turn.progress=progress
   if(u===1){swing.forward.negate();swing.turn=null;queueWeb(p)}
  }else if(active&&castAge>.48&&!swing.next){
   const dir=swing.forward.z
   const ahead=(target.position.z-p.z)*dir
-  if(p.z*dir>36)queueWeb(p,true)
+  if(p.z*dir>34)queueWeb(p,true)
   else if(ahead<1.55||castAge>1.65)queueWeb(p)
  }
  const steps=Math.max(1,Math.ceil(d*120)),dt=d/steps
@@ -843,9 +871,10 @@ function cityMotion(p,v,d){
    const load=stretch>0?T.MathUtils.clamp(110*stretch+17*separating,0,73)*phase:0
    swing.tension+=(load/73-swing.tension)*(1-Math.exp(-13*dt))
    const goalX=T.MathUtils.clamp(v.x*4+swing.side*1.45,-5,5)
-   const curve=turn?pi*T.MathUtils.smoothstep(turn.age/1.83,0,1):0
+   const curve=turn?pi*turn.progress:0
    const steer=turn?turn.sign*6.5*Math.sin(curve)-p.x*.84:(goalX-p.x)*1.65
-   const pace=turn?dir*Math.cos(curve)*11.5:dir*(15.5+v.z*dir*3.5)
+   const approach=T.MathUtils.smoothstep(p.z*dir,31,48)
+   const pace=turn?dir*Math.cos(curve)*10.5:dir*T.MathUtils.lerp(15.5+v.z*dir*3.5,11,approach)
    velocity.x+=((steer-velocity.x)*4.8-radial.x*load*.32)*dt
    velocity.z+=((pace-velocity.z)*4.3-radial.z*load*.47)*dt
    // Blend into a banked turn above the intersections at the map ends.
@@ -1197,6 +1226,9 @@ function webCable(){
  }
  return cable
 }
+function webAimPoint(focus){
+ return focus.children?.[0]?.getWorldPosition(V())||focus.position.clone().add(V(0,1.4,0))
+}
 function updateWeb(){
  const web=webStrands[0]
  if(!web)return
@@ -1207,8 +1239,8 @@ function updateWeb(){
   const {hand,anchor,age,hit}=swing.next
   web.drawWeb(wrist(hand),anchor,age,hit,0,true)
  }
- if(skill.focus?.visible&&skill.age<1.25){
-  const goal=skill.focus.children[0].getWorldPosition(V())
+ if(skill.focus&&skill.focus.visible!==false&&skill.age<1.25&&!swing.next&&(!active||skill.hand!==webSide)){
+  const goal=webAimPoint(skill.focus)
   web.drawWeb(wrist(skill.hand),goal,skill.age,skill.hit,1,false)
  }
  web.visible=web.count>0

@@ -1,6 +1,6 @@
 const worlds=[
 ['039','Ember City','About me','#ff4d4d','I’m Siddhartha Singh, a prefinal-year Computer Science student at PSIT Kanpur, graduating in 2028. I build web applications and explore how AI can help people spot online threats.'],
-['101','Arc Forge','Projects','#58daff','CyberGuard AI screens suspicious links, QR codes and APKs and explains its risk scores. Nevermore is my interactive 3D mansion portfolio, with hidden clues and a pattern lock.'],
+['101','Arc Forge','Projects','#58daff','CyberGuard AI (phishing detector, SOC RAG copilot, Chrome extension & Android app), SafePath (real-time GPS road safety), CampusKart (campus marketplace & live WebSocket feeds), and SwasthFarm (poultry monitoring & AI biosecurity chatbot).'],
 ['404','Mirror Rift','Skills','#f59e0b','I use React and TypeScript for interfaces, Python and FastAPI or Node.js for APIs, and SQL and MongoDB for storage. My interests include AI evaluation and phishing detection.'],
 ['616','Verdant Core','Experience','#4ade80','I evaluate AI coding agents at Handshake AI and build web applications as a freelance developer. At PSIT Kanpur, I lead technical operations for Ignitia 2K27.'],
 ['777','Solar Crown','Contact','#93c5fd','My team placed second at BuildForge with real-time collaboration tools. CyberGuard AI took Team Zeyotech to the semifinals of Build with Bharat 2.0 at NIT Delhi.'],
@@ -62,13 +62,28 @@ const worldTracks=[
  null  // Vesper (add song path here)
 ]
 let bgm=null,bgmSrc=''
+const audioCache=new Map()
+function preloadMusic(src){
+ if(!src)return Promise.resolve()
+ if(audioCache.has(src))return Promise.resolve(audioCache.get(src))
+ return new Promise(resolve=>{
+  const a=new Audio(encodeURI(src))
+  a.preload='auto';a.volume=.55
+  const done=()=>{a.removeEventListener('canplaythrough',done);a.removeEventListener('error',done);audioCache.set(src,a);resolve(a)}
+  a.addEventListener('canplaythrough',done,{once:true})
+  a.addEventListener('error',done,{once:true})
+  a.load()
+  setTimeout(done,4500)
+ })
+}
 function playMusic(src,loop=true){
  if(!src){stopMusic();return}
  if(bgmSrc===src&&bgm){bgm.muted=!on;if(on&&bgm.paused)bgm.play().catch(()=>{});return}
  stopMusic()
  bgmSrc=src
- bgm=new Audio(encodeURI(src))
- bgm.loop=loop;bgm.volume=.55;bgm.muted=!on
+ bgm=audioCache.get(src)||new Audio(encodeURI(src))
+ audioCache.set(src,bgm)
+ bgm.currentTime=0;bgm.loop=loop;bgm.volume=.55;bgm.muted=!on
  if(on)bgm.play().catch(()=>{})
 }
 function stopMusic(){
@@ -104,7 +119,10 @@ function popup(title,body){box.innerHTML='<div class=row><div class=label>'+titl
 function portfolio(){reset();popup('Siddhartha Singh',worlds.slice(0,5).map(([n,t,s],j)=>'<button onclick="detail('+j+')">'+s+'<small>'+t+' →</small></button>').join('')+'<br>'+link('','GitHub')+(i>=0?'<button onclick="returnToCards()">Exit world</button>':''))}
 menu.onclick=portfolio
 function detail(j,won=false){let [n,t,s,col,p]=worlds[j],next=worlds.findIndex((_,k)=>!done.has(k))
-popup(won?t+' cleared':t,'<h2>'+s+'</h2><p>'+p+'</p>'+(j===1?link('Cyberguard-AI','CyberGuard AI'):'')+([1,5].includes(j)?link('portfolio-nevermore','Nevermore'):'')+(j===0?link('','GitHub'):'')+'<button class=cta onclick="fly('+(won?next:j)+')">'+(won?(next===5?'Enter Nevermore':'Next · '+worlds[next][1]):'Explore '+t)+' →</button><button onclick="portfolio()">Portfolio index</button>')}
+const pLinks=j===1
+ ?'<a target="_blank" rel="noopener" href="https://cyberguard-aii.vercel.app/">CyberGuard Live ↗</a> '+link('Cyberguard-AI','CyberGuard GitHub')+link('Safepath','SafePath')+'<a target="_blank" rel="noopener" href="https://www.campuskart.shop/">CampusKart ↗</a> <a target="_blank" rel="noopener" href="https://swasthfarm.netlify.app/">SwasthFarm ↗</a> '
+ :([5].includes(j)?link('portfolio-nevermore','Nevermore'):'')+(j===0?link('','GitHub'):'')
+popup(won?t+' cleared':t,'<h2>'+s+'</h2><p>'+p+'</p>'+pLinks+'<button class=cta onclick="fly('+(won?next:j)+')">'+(won?(next===5?'Enter Nevermore':'Next · '+worlds[next][1]):'Explore '+t)+' →</button><button onclick="portfolio()">Portfolio index</button>')}
 
 const T=THREE,V=(...a)=>new T.Vector3(...a),pi=Math.PI,rand=Math.random
 const powers=['Web Swing','Repulsor Flight','Eldritch Blink','Gamma Smash','Bifrost Bolt','Shadow Rush']

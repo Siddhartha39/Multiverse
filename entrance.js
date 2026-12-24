@@ -5,6 +5,7 @@ function createEntrance(){
  const scene3=new T.Scene(),camera=new T.OrthographicCamera(-3,3,2.1,-2.1,.1,25)
  const controller=new AbortController(),actors=[],panels=[]
  let started=null,enteredAt=null,closed=false,ready=false,lastDraw=-1,width=0,height=0,half=3,scale=1
+ let targetPct=0,shownPct=0
  const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
  const skip=document.getElementById('skipIntro')
  const clicks=[enterBtn,document.getElementById('stageTitle')]
@@ -184,6 +185,10 @@ function createEntrance(){
  }
  function draw(clock){
   if(closed)return
+  if(!ready&&targetPct>shownPct){
+   shownPct=Math.min(targetPct,shownPct+Math.max(.5,(targetPct-shownPct)*.18))
+   loadPct.textContent='Loading Multiverse… '+Math.round(shownPct)+'%'
+  }
   if(arrivals){
    if(arrivals.draw(clock))end()
    return
@@ -228,7 +233,14 @@ function createEntrance(){
     light.position.set(x,y,z);scene3.add(light)
    }
    curtain(-1);curtain(1)
-   const results=await Promise.allSettled([6,7].map(async index=>{
+   targetPct=15;loadPct.textContent='Loading Multiverse… 15%'
+   let loadedCount=0
+   const bump=()=>{
+    loadedCount++
+    targetPct=Math.min(96,15+Math.round(loadedCount/3*81))
+   }
+   const musicReady=typeof preloadMusic==='function'?preloadMusic(introTrack).then(bump):Promise.resolve().then(bump)
+   const modelsReady=Promise.allSettled([6,7].map(async index=>{
     const rig=await loadGLB(index,controller.signal)
     if(closed){disposeObject(rig.root);return}
     const actor=group(scene3)
@@ -239,12 +251,17 @@ function createEntrance(){
      fragmentShader:`varying vec2 p; void main(){gl_FragColor=vec4(.04,0.,.008,.87*(1.-smoothstep(.0,.5,length(p))));}`
     }))
     actors.push({actor,rig,shadow,index,side:index===7?1:-1})
-    loadPct.textContent=actors.length===1?'Preparing the opening…':''
+    bump()
     lastDraw=-1
    }))
+   const results=await modelsReady
+   await musicReady
    if(closed)return
    if(results.some(r=>r.status==='rejected'))console.warn('One opening model could not be loaded')
-   ready=true;enteredAt=performance.now();enterBtn.disabled=false;loadPct.textContent=''
+   // Pre-compile curtain & actor shaders so opening has zero frame-1 stutter
+   if(renderer.compile)renderer.compile(scene3,camera)
+   targetPct=100;shownPct=100
+   ready=true;enteredAt=performance.now();enterBtn.disabled=false;loadPct.textContent='Ready · 100%'
    // Decode the playable cast during the curtain sequence. A slow mesh
    // can use the procedural skeleton without delaying the procession.
    if(!reduced)for(const index of [0,1,2,3,4]){
