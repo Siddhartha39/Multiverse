@@ -4,7 +4,7 @@ function createEntrance(){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const scene3=new T.Scene(),camera=new T.OrthographicCamera(-3,3,2.1,-2.1,.1,25)
  const controller=new AbortController(),actors=[],panels=[]
- let started=null,closed=false,ready=false,lastDraw=-1,width=0,height=0,half=3,scale=1
+ let started=null,enteredAt=null,closed=false,ready=false,lastDraw=-1,width=0,height=0,half=3,scale=1
  const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
  const skip=document.getElementById('skipIntro')
  const clicks=[enterBtn,document.getElementById('stageTitle')]
@@ -40,7 +40,7 @@ function createEntrance(){
  }
  function open(){
   if(!ready||started!==null)return
-  try{ac??=new AudioContext();on=true;sound.setAttribute('d','M16 7q5 5 0 10M19 4q8 8 0 16');tone(132,.48,'sine',.07)}catch{}
+  try{ac??=new AudioContext();on=true;sound.setAttribute('d','M16 7q5 5 0 10M19 4q8 8 0 16');tone(132,.48,'sine',.07);if(typeof playMusic==='function')playMusic(introTrack,true)}catch{}
   if(reduced||!panels.length)return end()
   started=performance.now();introOverlay.classList.add('opening')
   enterBtn.disabled=true
@@ -86,12 +86,14 @@ function createEntrance(){
     float fiber=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.545);
     float gathered=smoothstep(.1,.45,ridges);
     float shading=mix(ridges,.055*cos(x*145.+y*54.),gathered);
-    float velvet=0.57+0.39*smoothstep(-.09,.08,shading)+.065*fiber;
-    float light=1.-.68*pow(abs(y-.64)*1.22,2.)-.25*x;
-    vec3 red=mix(vec3(.29,.006,.032),vec3(.995,.116,.15),clamp(velvet*light,0.,1.));
-    red+=vec3(.15,.045,.03)*exp(-abs(shading-.074)*95.)*light;
-    red*=.61+.39*smoothstep(0.,.025,x);
-    red+=vec3(.62,.32,.14)*(1.-smoothstep(.0004,.0022,abs(x-.005)));
+    float velvet=0.52+0.44*smoothstep(-.09,.08,shading)+.05*fiber;
+    float fresnel=pow(1.-abs(cos(shading*18.)),2.2)*.26;
+    float spot=1.-.62*pow(abs(y-.62)*1.2,2.)-.32*x*x;
+    vec3 red=mix(vec3(.2,.004,.022),vec3(.92,.09,.12),clamp((velvet+fresnel)*spot,0.,1.));
+    red+=vec3(.22,.05,.04)*exp(-abs(shading-.074)*85.)*spot;
+    red*=.55+.45*smoothstep(0.,.03,x);
+    // Gold-embroidered center seam trim
+    red+=vec3(.82,.56,.22)*(1.-smoothstep(.0004,.003,abs(x-.005)))*(.7+.3*sin(y*90.));
     gl_FragColor=vec4(red,1.);
    }`
   })
@@ -138,12 +140,18 @@ function createEntrance(){
   rotateToward(start,joint,hinge);rotateToward(joint,tip,goal)
  }
  function animateActor({actor,rig,side,shadow},t,clock){
+  const stepLength=side<0?.35:.38
+  const walkDist=4*stepLength*scale
+  const walkProg=started!==null||reduced?1:enteredAt===null?0:Math.min(1,(clock-enteredAt)/1650)
+  const walkingIn=walkProg<1
+  const approach=(1-ease(walkProg))*walkDist
   const force=ease(t/.38),edge=pin(gripHeight(side,true),t,side)
-  const stepLength=side<0?.35:.38,phase=edge/(scale*stepLength)
+  const posEdge=edge+approach
+  const phase=walkingIn?(walkDist-approach)/(scale*stepLength):edge/(scale*stepLength)
   const stride=Math.sin(phase*pi),breath=Math.sin(clock*.002+side)
   const stance=.465-(side>0?.033:.012)*force
   actor.scale.setScalar(scale)
-  actor.position.set(side*(edge+scale*stance),floor+scale*(-.055-.052*force+.029*stride*stride+.005*breath),.74)
+  actor.position.set(side*(posEdge+scale*stance),floor+scale*(-.055-.052*force+.022*stride*stride+.005*breath),.74)
   actor.rotation.y=pi-side*(1.08+.28*force)
   shadow.position.set(actor.position.x,floor,.38)
   shadow.scale.set(1.45*scale,.17*scale,1)
@@ -153,19 +161,25 @@ function createEntrance(){
   for(const letter of ['l','r']){
    const near=(letter==='l')===(side>0),sign=near?1:-1
    // One foot is stationary in stage space while the other passes it.
-   const cycle=phase+(near?0:1),local=cycle%2
+   const cycle=phase+(near?0:1),local=((cycle%2)+2)%2
    const step=2*Math.floor(cycle/2)-(near?0:1)+2*ease(local)-.5
    const lift=local<1?Math.sin(pi*local)**2:0
    const foot=b[letter+'Foot'],flat=foot.getWorldQuaternion(new T.Quaternion())
-   const ankle=V(side*scale*(.5+step*stepLength),floor+scale*((side>0?.114:.12)+.105*lift),.74+sign*.15*scale)
+   const footX=walkingIn?side*(walkDist+scale*(.5-step*stepLength)):side*scale*(.5+step*stepLength)
+   const ankle=V(footX,floor+scale*((side>0?.114:.12)+.075*lift),.74+sign*.15*scale)
    reach(b[letter+'Hip'],b[letter+'Knee'],foot,ankle,V(-side,0,.28*sign))
    foot.quaternion.copy(foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(flat))
    const wrist=b[letter+'Hand'],y=gripHeight(side,near),z=.74+sign*.195*scale
-   const goal=V(side*(edge+(side>0?.097:.133)*scale),y,z+.042*scale)
-   reach(b[letter+'Arm'],b[letter+'Elbow'],wrist,goal,V(side*.24,-1,sign*.48))
-   // Align the knuckles with the cloth, independently of elbow rotation.
+   const gripBlend=started!==null||reduced?1:T.MathUtils.smoothstep(walkProg,.62,1)
+   const swingX=(1-gripBlend)*stride*.28*scale*sign
+   const swingY=floor+scale*.92
+   const reachY=swingY+(y-swingY)*gripBlend
+   const reachX=side*(posEdge+scale*((side>0?.097:.133)+(1-gripBlend)*.22)+swingX)
+   const reachZ=z+(.042*gripBlend-.06*(1-gripBlend))*scale
+   reach(b[letter+'Arm'],b[letter+'Elbow'],wrist,V(reachX,reachY,reachZ),V(side*.24,-1,sign*.48))
+   // Align the knuckles with the cloth as the hand grips the curtain.
    const knuckle=b[letter+'Knuckles']||wrist.children.find(o=>o.name.includes('Middle1'))
-   if(knuckle)rotateToward(wrist,knuckle,V(side*(edge+.023*scale),y+.016*scale,z+.03*scale))
+   if(knuckle&&gripBlend>.2)rotateToward(wrist,knuckle,V(side*(posEdge+.023*scale),reachY+.016*scale,reachZ-.012*scale))
   }
  }
  function draw(clock){
@@ -176,7 +190,8 @@ function createEntrance(){
   }
   if(!panels.length)return
   const resized=w!==width||h!==height
-  if(!resized&&started===null&&lastDraw>=0&&(reduced||clock-lastDraw<60))return
+  const walkingIn=enteredAt!==null&&started===null&&clock-enteredAt<1750
+  if(!resized&&started===null&&!walkingIn&&lastDraw>=0&&(reduced||clock-lastDraw<60))return
   lastDraw=clock
   if(resized){
    width=w;height=h;half=2.1*w/h;scale=Math.min(1.09,half/1.19)
@@ -203,12 +218,13 @@ function createEntrance(){
    if(!view.getContext('webgl2',{alpha:true,antialias:false}))return fallback()
    renderer=new T.WebGLRenderer({canvas:view,alpha:true,antialias:false,powerPreference:'high-performance'})
    renderer.outputColorSpace=T.SRGBColorSpace
+   if(T.ACESFilmicToneMapping){renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12}
    renderer.setClearColor(0,0)
    introOverlay.prepend(view)
    camera.position.z=8
-   scene3.add(new T.HemisphereLight(0xfff4ef,0xff9191,1.8))
-   for(const [x,y,z,power] of [[-3,4,4,3],[4,2,3,2.6],[0,3,-3,4]]){
-    const light=new T.DirectionalLight(x<0?0xffe1b1:0xd9eaff,power)
+   scene3.add(new T.HemisphereLight(0xfff4ef,0x451218,1.75))
+   for(const [x,y,z,col,power] of [[-2.8,4.2,4,0xffe4bd,3.4],[3.6,2.8,3.2,0xdceaff,2.8],[0,3.5,-3.2,0xffb88c,4.2],[0,1.2,2.8,0xff6b4a,1.2]]){
+    const light=new T.DirectionalLight(col,power)
     light.position.set(x,y,z);scene3.add(light)
    }
    curtain(-1);curtain(1)
@@ -228,7 +244,7 @@ function createEntrance(){
    }))
    if(closed)return
    if(results.some(r=>r.status==='rejected'))console.warn('One opening model could not be loaded')
-   ready=true;enterBtn.disabled=false;loadPct.textContent=''
+   ready=true;enteredAt=performance.now();enterBtn.disabled=false;loadPct.textContent=''
    // Decode the playable cast during the curtain sequence. A slow mesh
    // can use the procedural skeleton without delaying the procession.
    if(!reduced)for(const index of [0,1,2,3,4]){

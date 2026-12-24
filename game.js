@@ -52,7 +52,31 @@ function foley(kind){
  else if(kind==='shadow'){tone(210,.35,'sawtooth',.07)}
 }
 
-audio.onclick=()=>{ac??=new AudioContext();on=!on;sound.setAttribute('d',on?'M16 7q5 5 0 10M19 4q8 8 0 16':'m16 9 6 6m0-6-6 6');tone(440)}
+const introTrack='music/The Avengers Ringtone.mp3'
+const worldTracks=[
+ 'music/Post Malone, Swae Lee - Sunflower (Spider-Man Into the Spider-Verse).mp3',
+ null, // Iron Man (add song path here)
+ null, // Doctor Strange (add song path here)
+ null, // Hulk (add song path here)
+ null, // Thor (add song path here)
+ null  // Vesper (add song path here)
+]
+let bgm=null,bgmSrc=''
+function playMusic(src,loop=true){
+ if(!src){stopMusic();return}
+ if(bgmSrc===src&&bgm){bgm.muted=!on;if(on&&bgm.paused)bgm.play().catch(()=>{});return}
+ stopMusic()
+ bgmSrc=src
+ bgm=new Audio(encodeURI(src))
+ bgm.loop=loop;bgm.volume=.55;bgm.muted=!on
+ if(on)bgm.play().catch(()=>{})
+}
+function stopMusic(){
+ if(bgm){bgm.pause();bgm.currentTime=0;bgm=null}
+ bgmSrc=''
+}
+
+audio.onclick=()=>{ac??=new AudioContext();on=!on;sound.setAttribute('d',on?'M16 7q5 5 0 10M19 4q8 8 0 16':'m16 9 6 6m0-6-6 6');if(bgm){bgm.muted=!on;if(on&&bgm.paused)bgm.play().catch(()=>{})}tone(440)}
 
 function openSettings(){
  reset()
@@ -151,15 +175,6 @@ function build(preview=false){
   let o=new T.InstancedMesh(geo,m,arr.length);arr.forEach((v,k)=>o.setMatrixAt(k,v));o.receiveShadow=!!m.isMeshStandardMaterial;o.castShadow=!!m.isMeshStandardMaterial&&type!==1;S.add(o)
  }
  cores=[]
- if(!inStreet)for(let k=0;k<3;k++){
-  let a=k*2*pi/3,root=group(S,Math.sin(a)*21,0,-Math.cos(a)*21),crystal=group(root,0,1.35)
-  mesh(crystal,new T.OctahedronGeometry(.64),glow).scale.y=1.55
-  mesh(crystal,new T.TorusGeometry(1.17,.036,5,24),glow)
-  mesh(crystal,new T.TorusGeometry(1,.022,5,24),lit(0xffffff)).rotation.y=pi/2
-  taper(root,dark,.08,1.32,1.56,.15);taper(root,glow,.17,1.23,1.25,.04)
-  mesh(root,new T.CylinderGeometry(.06,.11,18,8),new T.MeshBasicMaterial({color,transparent:true,opacity:.42}),0,9)
-  cores.push(root)
- }
  beam=mesh(S,new T.CylinderGeometry(.04,.06,1,6),glow);beam.visible=false
  webStrands=i===0?[webCable()]:[]
  shockRing=mesh(S,new T.RingGeometry(.8,1.15,32),new T.MeshBasicMaterial({color,side:T.DoubleSide,transparent:true,opacity:.85}))
@@ -234,6 +249,7 @@ function returnToCards(after){
 }
 
 function home(preserveCards=false){
+ stopMusic()
  c.clearRect(0,0,w,h)
  inStreet=false;sequence=null;cinema.hidden=true
  releaseWindows()
@@ -270,6 +286,7 @@ function showModel(){
 function fly(j,street=false,fromCard=false){
  if(typeof seatLoop!=="undefined")seatLoop.stop()
  home(fromCard);inStreet=street;meterTime=last;meterFrames=0
+ playMusic(worldTracks[j])
  if(!renderer){if(view.getContext('webgl2',{alpha:true,antialias:false})||view.getContext('webgl',{alpha:true,antialias:false}))renderer=new T.WebGLRenderer({canvas:view,alpha:true,antialias:false,powerPreference:'high-performance'});else renderer=new CPU(view)}
  resetSwing();roofZip.hidden=j!==0;windup=impact=turnLean=castAge=0;smashing=false;fxRig=null
  intro=matchMedia("(prefers-reduced-motion: reduce)").matches?0:1;i=j;score=run=vy=active=cool=dir=perf=frames=shakeTime=mjolnirThrow=0;velocity.set(0,0,0);yaw=0;pitch=.17;dir=-yaw;target=null
@@ -289,7 +306,7 @@ function showWorldControls(j){
  daynight.textContent=S.userData.night?'☀ Day':'☾ Night'
  hint.textContent=j===0?'WASD Move · Q Auto swing · E Roof · Space Jump · F Inspect · Drag to turn':'WASD Move · C Walk · Shift Sprint · Space Jump · Q/E Powers · F Inspect · R View'
  if(j===1)hint.textContent='WASD Fly · Shift Boost · Drag to steer · F Inspect'
- cast.textContent=powers[i];hud.innerHTML=roster[i]+" • "+worlds[i][1]+' · <span id=progress>0 / 3</span><br><small>'+tips[i]+' · X '+skillNames[i]+'</small>';tone(240)
+ cast.textContent=powers[i];hud.innerHTML=roster[i]+" • "+worlds[i][1]+'<br><small>'+tips[i]+' · X '+skillNames[i]+'</small>';tone(240)
 }
 start.onclick=()=>fly(0)
 fightBtn.onclick=sceneBack.onclick=switchFight
@@ -307,7 +324,7 @@ function toggleDayNight(){
  let cur=i;fly(cur)
  avatar.position.copy(savedPos);score=savedScore
  cores.forEach((c,idx)=>{if(!savedCores[idx])c.visible=false})
- document.getElementById('progress').textContent=score+' / 3'
+ const prog=document.getElementById('progress');if(prog)prog.textContent=score+' / 3'
 }
 function cycleWeather(){
  const modes=['clear','rain','snow','petals']
@@ -339,7 +356,10 @@ function takeoff(){
 }
 function nearest(){
  let a=avatar.position,avail=cores.filter(c=>c.visible)
- if(!avail.length)return cores[0]
+ if(!avail.length){
+  if(stations.length)return {position:V(stations[0].x,stations[0].y,stations[0].z)}
+  return {position:V(0,0,-29)}
+ }
  // Break near-ties in favour of the direction the player is looking.
  const forward=V(Math.sin(yaw),0,-Math.cos(yaw))
  function cost(o){
@@ -670,8 +690,10 @@ function tick(d){
  }
 
  if(!nearStation?.isPortal&&!tracing()){
- let goal=nearest().position.clone(),meters=Math.round(goal.distanceTo(p)),angle=Math.atan2(goal.x-p.x,p.z-goal.z)-yaw
- c.save();c.translate(w/2,h*.22);c.fillStyle='white';c.shadowColor='black';c.shadowBlur=5;c.textAlign='center';c.font='bold 14px monospace';c.fillText(meters+' m',0,33);c.rotate(angle);c.beginPath();c.moveTo(0,-14);c.lineTo(10,10);c.lineTo(0,5);c.lineTo(-10,10);c.closePath();c.fillStyle=worlds[i][3];c.fill();c.restore()
+ if(cores.length){
+  let goal=nearest().position.clone(),meters=Math.round(goal.distanceTo(p)),angle=Math.atan2(goal.x-p.x,p.z-goal.z)-yaw
+  c.save();c.translate(w/2,h*.22);c.fillStyle='white';c.shadowColor='black';c.shadowBlur=5;c.textAlign='center';c.font='bold 14px monospace';c.fillText(meters+' m',0,33);c.rotate(angle);c.beginPath();c.moveTo(0,-14);c.lineTo(10,10);c.lineTo(0,5);c.lineTo(-10,10);c.closePath();c.fillStyle=worlds[i][3];c.fill();c.restore()
+ }
 
  let mr=Math.min(54,u*.085),mx=w-w*.05-mr,my=h*.27+mr
  c.save()
@@ -679,9 +701,8 @@ function tick(d){
  c.lineWidth=2;c.strokeStyle=worlds[i][3];c.stroke()
  c.strokeStyle='#ffffff22';c.lineWidth=1
  c.beginPath();c.moveTo(mx-mr,my);c.lineTo(mx+mr,my);c.moveTo(mx,my-mr);c.lineTo(mx,my+mr);c.stroke()
- for(let o of cores){
-  if(!o.visible)continue
-  let dx=o.position.x-p.x,dz=o.position.z-p.z,rx=(dx*cos+dz*sin)*mr/36,rz=(-dx*sin+dz*cos)*mr/36
+ for(let st of stations){
+  let dx=st.x-p.x,dz=st.z-p.z,rx=(dx*cos+dz*sin)*mr/36,rz=(-dx*sin+dz*cos)*mr/36
   let d2=Math.hypot(rx,rz);if(d2>mr-6){rx*=((mr-6)/d2);rz*=((mr-6)/d2)}
   c.fillStyle=worlds[i][3];c.beginPath();c.arc(mx+rx,my+rz,4.5,0,pi*2);c.fill()
  }

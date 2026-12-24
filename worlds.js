@@ -134,11 +134,6 @@ function buildPedestrian(x,z,dirZ,coatHex){
 }
 
 function addStation(x,y,z,title,subtitle,bodyHtml,glow){
- const st=group(S,x,y,z)
- mesh(st,new T.CylinderGeometry(1.3,1.5,.16,20),mat(0x1e293b,.6))
- let ring=mesh(st,new T.TorusGeometry(1.35,.06,8,28),glow,0,.1,0);ring.rotation.x=pi/2
- let holo=mesh(st,new T.OctahedronGeometry(.45),glow,0,1.4,0)
- envAnim.push({o:holo,type:'holo',baseY:1.4,phase:x+z})
  stations.push({x,y,z,title,subtitle,bodyHtml})
 }
 
