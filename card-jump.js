@@ -29,8 +29,30 @@ function leapAngles(j,phase,t,turn){
  })
 }
 
+// Blend from the frame currently painted on the card into the powered pose,
+// then unwind to a feet-down pose as the camera crosses the rim.
+function launchAngles(j,phase,t,turn){
+ const s=T.MathUtils.smoothstep
+ const prepare=s(t,0,.24),extend=s(t,j===3?.25:.12,j===2?.61:.46)
+ const brace=prepare*(1-extend)
+ const landing=s(t,1.04,1.51)
+ const p=s(t,.19,1.44)
+ const feet={}
+ if(landing)leapAngles(j,phase,1.52,(key,x,y,z)=>feet[key]=[x,y,z])
+ returnAngles(j,phase,extend,p,brace,(key,x,y,z)=>{
+  if(j===0&&key==='rArm')x+=(2.88-x)*prepare*(1-s(t,.52,.89))
+  if(j===3&&key.endsWith('Arm'))x-=brace*1.2
+  if(j===5&&key.endsWith('Arm'))z*=1+extend
+  if(landing){
+   const goal=feet[key]
+   x+=(goal[0]-x)*landing;y+=(goal[1]-y)*landing;z+=(goal[2]-z)*landing
+  }
+  turn(key,x,y,z,1)
+ })
+}
+
 function jumpFromCard(index,button){
- if(cardJump||i>=0)return
+ if(cardJump||heroReturn||i>=0)return
  if(!renderer||renderer.cpu||matchMedia('(prefers-reduced-motion: reduce)').matches)return fly(index)
  const seat=button.querySelector('.seat'),phase=2*pi*(seat.last||0)/40+1.22*index
  fly(index,false,true)
@@ -52,6 +74,7 @@ function jumpFromCard(index,button){
   light.position.set(x,y,z);overlay.add(light)
  }
  overlay.add(avatar)
+ const effects=portalEffects(index,C)
  const scale=avatar.scale.clone()
  const bones={head:portrait,chest:body}
  for(const [n,side] of ['l','r'].entries()){
@@ -73,6 +96,7 @@ function jumpFromCard(index,button){
   shadow.visible=true
   vy=impact=intro=0;cardJump=null
   menu.forEach(node=>node.inert=false)
+  effects.dispose()
   gate.dispose()
   document.body.className='play'
   document.body.style.removeProperty('--menu-light')
@@ -91,11 +115,45 @@ function jumpFromCard(index,button){
   }
   if(!age)button.classList.add('departed')
   const t=age
-  age+=Math.min(d,.042)
+  // Give the swing and levitation more hang time than the explosive leap.
+  const rate=[.78,.83,.69,.93,.85,.87][index]
+  age+=Math.min(d,.05)*mix(rate,1,s(t,.92,1.34))
   intro=0
   const rect=seat.getBoundingClientRect()
   const x=rect.left+rect.width/2,y=rect.top+rect.height*.64
-  const push=s(t,.265,.51),move=s(t,.3,1.14),follow=s(t,1.12,2.34)
+  const push=s(t,.265,.51),follow=s(t,1.12,2.34)
+  const travel=s(t,.26,1.14),wave=Math.sin(pi*travel)
+  let move=travel,rise=.62*wave,bank=0,lean=0
+  const side=x<w/2?-1:1
+  switch(index){
+   case 0: // Accelerate through the bottom of the web arc, then release.
+    move=travel-.09*Math.sin(2*pi*travel)
+    rise=-.82*wave+.86*Math.sin(pi*s(t,.65,1.14))
+    bank=side*.58*Math.sin(2*pi*travel);lean=-.28*wave
+    break
+   case 1:
+    move=s(t,.53,1.14)
+    rise=1.28*Math.sin(pi*s(t,.2,1.14))
+    bank=-side*.39*wave;lean=-.83*Math.sin(pi*move)
+    break
+   case 2:
+    move=s(t,.45,1.14)
+    rise=.81*Math.sin(pi*s(t,.11,1.14))+.09*Math.sin(4*pi*travel)
+    bank=.1*wave
+    break
+   case 3:
+    rise=1.52*Math.sin(pi*s(t,.28,1.14))
+    lean=-.32*wave;bank=-side*.19*wave
+    break
+   case 4:
+    move=s(t,.47,1.14)
+    rise=1.43*Math.sin(pi*s(t,.24,1.14))
+    lean=-.57*wave;bank=-side*.27*wave
+    break
+   case 5:
+    bank=2*pi*travel
+    break
+  }
   const heavy=i===3,apex=heavy?1.05:1.23
   const distance=exitDepth(i),far=T.MathUtils.clamp(4.3/C.aspect,8.3,9.25)
   const focusY=heavy?1.43:1.19
@@ -108,21 +166,20 @@ function jumpFromCard(index,button){
   const lift=apex*arc
   if(t>=1.14)through()
   if(t<1.51){
-   if(glbRig)glbRig.cardPose(phase,t)
-   else leapAngles(i,phase,t,smallPose)
+   if(glbRig)glbRig.cardPose(phase,t,true)
+   else launchAngles(i,phase,t,smallPose)
   }
   if(!inside){
-   const dir=x<w/2?-1:1
    const size=rect.height*lens/1.88*(heavy?2.04:1.91)/(glbRig?.height||1.9)
    const growth=s(t,.34,.89)
    const k=mix(size,1,growth)+.38*Math.sin(pi*s(t,.34,1.14))
    avatar.scale.setScalar(k)
-   avatar.rotation.y=(pi*dir+seatFacing[i])*(1-s(t,.18,1.04))
+   avatar.rotation.set(lean+.152*(1-push),(pi*side+seatFacing[i])*(1-s(t,.18,1.04)),bank,'YXZ')
    avatar.position.set(0,0,0)
    const hip=(glbRig?.bones.lHip||bones.lHip).getWorldPosition(V()).y
    const origin=(h/2-y)*lens+1.66+rect.height*lens*(heavy?.155:.119)/1.88
-   const tuck=.11*(s(t,0,.25)-push)*k
-   avatar.position.set((x-w/2)*lens*(1-move),mix(origin-hip,0,move)+lift-tuck+Math.sin(pi*move)*.62,0)
+   const tuck=(heavy?.22:i===2?0:.11)*(s(t,0,.25)-push)*k
+   avatar.position.set((x-w/2)*lens*(1-move),mix(origin-hip,0,move)+lift-tuck+rise,0)
   }else{
    avatar.position.set(0,lift,0)
    if(t>=1.51){
@@ -133,6 +190,14 @@ function jumpFromCard(index,button){
     if(glbRig)glbRig.update(d,0,air,false,0)
     else animateLightweightHero(0,air,false,0)
    }
+  }
+  // Project the animated hand and boot joints with the same moving camera.
+  if(t<1.51){
+   const joints=glbRig?.bones||bones
+   const center=joints.lHip.getWorldPosition(V()).project(C)
+   const span=(glbRig?.height||1.9)*avatar.scale.y/(units*C.position.distanceTo(avatar.position))
+   effects.draw(joints,s(t,.05,1.42),heavy?rect.height:span,t-.31,
+    center.x*w/2,center.y*h/2,x-w/2,h/2-y+rect.height*.08)
   }
   if(t>=1.565&&!landed){
    landed=true

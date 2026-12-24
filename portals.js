@@ -147,7 +147,7 @@ function updatePortals(p,d){
   gate.lastZ=local.z
   if(inside&&(passed||Math.abs(local.z)<.115))enterGate(gate)
   if(!prompt&&Math.hypot(p.x-gate.x,p.z-gate.z)<3.25&&Math.abs(local.y)<1.15){
-   prompt={isPortal:true,gate,title:'Enter '+gate.name+' · '+gate.hero}
+   prompt={isPortal:true,gate,title:'Return to hero selection'}
   }
  }
  return prompt
@@ -250,24 +250,6 @@ function prepareWindow(gate){
   world.portalGate.disc.visible=false
  }finally{bindWorld(current)}
  gate.remote=world
- if(!renderer.cpu&&modelFiles[world.i]){
-  const request=world.request=new AbortController()
-  loadGLB(world.i,request.signal).then(rig=>{
-   if(request.signal.aborted){disposeObject(rig.root);return}
-   attachRig(world,rig)
-   if(S===world.S){glbRig=rig;thrusters=world.thrusters}
-   else if(renderer.initTexture){
-    const textures=new Set()
-    rig.root.traverse(o=>{
-     if(o.material)for(const m of Object.values(o.material))if(m?.isTexture)textures.add(m)
-    })
-    for(const tex of textures)renderer.initTexture(tex)
-    // Warm the arrival shaders while the model is still outside the view.
-    renderer.compileAsync?.(rig.root,world.C,world.S).catch(()=>{})
-
-   }
-  }).catch(err=>{if(!request.signal.aborted)console.warn('Portal using lightweight hero',err)})
- }
  return world
 }
 function advanceWindow(world,d){
@@ -366,16 +348,14 @@ function renderWindows(d){
 
 function enterGate(gate){
  if(!gate?.ready||crossing)return
- const world=prepareWindow(gate)
  const back=C.position.clone().sub(gate.root.position).dot(gate.forward)>0
  const facing=gate.root.quaternion.clone()
  if(back)facing.multiply(new T.Quaternion().setFromAxisAngle(up,pi))
- const radius=exitDepth(world.i)
- const focusY=world.i===3?1.43:1.19
- const end=V(.36,focusY+radius*Math.sin(.17),.17).applyQuaternion(facing)
- end.x+=gate.x;end.z+=gate.z
- const aim=facing.clone().multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),-.17))
- crossing={gate,back,facing,age:0,from:C.position.clone(),rotation:C.quaternion.clone(),end,aim,
+ // Keep the camera on this side while the hero passes behind the disc.
+ const end=V(0,0,gate.radius*1.34).applyQuaternion(facing).add(gate.root.position)
+ const aim=facing.clone()
+ const through=V(0,0,-1.45).applyQuaternion(facing).add(V(gate.x,0,gate.z))
+ crossing={gate,through,back,facing,age:0,from:C.position.clone(),rotation:C.quaternion.clone(),end,aim,
   start:avatar.position.clone(),startPose:avatar.quaternion.clone(),fov:C.fov}
  interact.hidden=true;drag=null
  active=windup=impact=vy=mjolnirThrow=0;skill.age=2;smashing=false;climbing=false
@@ -384,7 +364,6 @@ function enterGate(gate){
 }
 function portalFrame(d){
  const {gate,from,rotation,aim,end,start,startPose,facing,fov}=crossing
- const world=gate.remote
  crossing.age+=d
  const u=Math.min(1,crossing.age/(suit.reduced?.34:.92))
  const t=u*u*(3-2*u)
@@ -394,43 +373,17 @@ function portalFrame(d){
  C.quaternion.slerpQuaternions(rotation,aim,t)
  C.fov=fov+(54-fov)*t+(suit.reduced?0:4*Math.sin(t*pi))
  C.updateProjectionMatrix()
- const split=T.MathUtils.clamp(start.distanceTo(V(gate.x,0,gate.z))*.14,.08,.43)
- const stride=T.MathUtils.smoothstep(u,0,split)
- avatar.position.lerpVectors(start,V(gate.x,0,gate.z),stride)
- avatar.quaternion.slerpQuaternions(startPose,facing,stride)
+ const stride=T.MathUtils.smoothstep(u,0,.85)
+ avatar.position.lerpVectors(start,crossing.through,stride)
+ avatar.quaternion.slerpQuaternions(startPose,facing,T.MathUtils.smoothstep(u,0,.34))
  shadow.position.copy(avatar.position);shadow.position.y=.026
- avatar.visible=shadow.visible=u<split
- world.avatar.visible=world.shadow.visible=u>=split
- const progress=(u-split)/(1-split)
- const depth=exitDepth(world.i)
- world.avatar.position.z=depth*(1-T.MathUtils.clamp(progress,0,1))
- world.shadow.position.set(0,.026,world.avatar.position.z)
+ avatar.visible=shadow.visible=u<.8
  run+=d*10
- const old=avatar.visible?null:captureWorld()
- try{
-  if(old)bindWorld(world)
-  performancePose.update(4,0)
-  if(glbRig)glbRig.update(d,1,0,false,4)
-  else{animateLightweightHero(1,0,false,4);ripple(4,d)}
- }finally{if(old)bindWorld(old)}
- // A localized flare at the instant the two character silhouettes exchange.
- gate.glow.intensity+=suit.reduced?0:34*Math.exp(-((u-split)**2)/.004)
- renderWindow(gate,d)
- if(u<1){renderer.render(S,C);return}
- // Promote the exact scene and camera that were rendered into the aperture.
- const previous=captureWorld()
- modelRequest?.abort()
- releaseWindows(world)
- bindWorld(world)
- modelRequest=world.request;modelStatus.hidden=true
- drawnGate=crossing=nearStation=null
- resetSwing();intro=score=turnLean=castAge=cool=dir=perf=frames=shakeTime=yaw=0
- smashing=false;target=null;pitch=.17;velocity.set(0,0,keys.w||keys.arrowup||moveZ>.2?-strideSpeed():0)
- C.updateProjectionMatrix()
- roofZip.hidden=i!==0;ironhud.hidden=i!==1
- document.body.style.setProperty('--world',worlds[i][3])
- scene.style.backgroundImage=''
- showWorldControls(i)
+ performancePose.update(4,0)
+ if(glbRig)glbRig.update(d,1,0,false,4)
+ else{animateLightweightHero(1,0,false,4);ripple(4,d)}
+ if(!suit.reduced)gate.glow.intensity+=32*Math.exp(-((u-.55)**2)/.016)
+ if(u>=1)return returnToCards()
+ if(!renderer.cpu)renderWindow(gate,d)
  renderer.render(S,C)
- retireWorld(previous)
 }

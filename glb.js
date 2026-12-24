@@ -135,7 +135,7 @@ async function loadGLB(index,signal){
    }else{
     meshObj=new T.Mesh(g,mat)
    }
-   meshObj.castShadow=gfxQuality==='high'&&index!==0&&index!==3;meshObj.receiveShadow=true;meshObj.frustumCulled=false
+   meshObj.castShadow=gfxQuality==='high';meshObj.receiveShadow=true;meshObj.frustumCulled=false
    nodeObjs[idx].add(meshObj)
   })
  })
@@ -334,7 +334,7 @@ function prepareMotion(root,bones,index,height){
   })
  }
  const hinge=V(1,0,0)
- let first=true,groundY=0
+ let first=true,groundY=0,lastSpeed=0,inertia=0,weightShift=0
  function update(d,amp,air,flying,speed){
   if(first&&index===1)for(const s of ['l','r']){
    bones[s+'Knuckles'].quaternion.identity()
@@ -347,17 +347,31 @@ function prepareMotion(root,bones,index,height){
   const rise=T.MathUtils.smoothstep(vy,-5,6)
   const heavy=index===3, agile=index===0
   const bank=swinging?(webSide?1:-1):0
+  const reaching=swinging&&swing.next
+  const exchange=reaching?T.MathUtils.smoothstep(reaching.age,0,reaching.hit):0
+  const drive=swinging?Math.tanh(vy*.15):0
   const pull=swinging?T.MathUtils.smoothstep(castAge,0,.26)*(swing.zip?1:.66+.34*swing.tension):0
   const pitch=flying?-.08-1.04*suit.pace+.013*vy:swinging?.22:-(amp*(.055+.18*gait)+.38*crouch+air*(.07+.23*(1-rise)))
   const twist=Math.sin(phase)*amp*(heavy?.19:.126)
   const mix=performancePose.mix
   const wind=T.MathUtils.clamp(speed/16,0,1)
   const lean=heavy?.14*amp:index===1?.06*amp:index===2?-.045*amp:0
-  const curl=pull*(.15+.24*Math.tanh(vy*.14))
+  const curl=pull*(.1+.32*drive-.13*swing.tension)
   const punch=heavy&&skill.age<.46?Math.sin(pi*T.MathUtils.smoothstep(skill.age,.025,.405)):0
-  const recoil=0
-  turn('chest',mix(0,pitch+.015*breath)-lean+curl-.24*punch+.44*recoil,mix(1,twist)-skill.side*.46*punch-bank*.21*pull,mix(2,.043*amp*Math.cos(phase))+(flying?suit.bank:-turnLean*.2)-bank*.24*pull,w)
-  turn('head',mix(3,-pitch*.73+.019*breath)-curl*.74+lean*.62,-twist*.76+idle*.073*Math.sin(time*.85),mix(4,0),w)
+  // Let the feet brake first. The torso follows and the head leads turns.
+  const grounded=(1-air)*(climbing||active||flying||windup?0:1)
+  const accel=first?0:(speed-lastSpeed)/Math.max(d,.001)
+  lastSpeed=speed
+  inertia+=(T.MathUtils.clamp(accel/28,-1,1)*grounded-inertia)*(1-Math.exp(-9*d))
+  const relax=idle*grounded*(1-impact)
+  const sway=Math.sin(time*1.06+index)*.55+.45*Math.sin(time*.52+index)
+  const stance=[.16,.035,.045,.22,.085][index]*relax
+  const lead=turnLean*grounded
+  const load=(heavy?.058:.033)*amp*Math.cos(phase-.23)
+  weightShift+=(load+relax*(.027+.019*sway)-weightShift)*(1-Math.exp(-15*d))
+  const recoil=-inertia*(heavy?.37:.28)
+  turn('chest',mix(0,pitch+.015*breath)-lean+curl-.24*punch+.44*recoil-stance,mix(1,twist)+.16*lead+relax*(.11+.04*sway)-skill.side*.46*punch-bank*(.27*pull-.36*exchange),mix(2,.043*amp*Math.cos(phase))+(flying?suit.bank:-turnLean*.2)-bank*(.28*pull-.23*exchange)-.038*relax*sway,w)
+  turn('head',mix(3,-pitch*.73+.019*breath)-curl*.74+lean*.62+stance*.74-.26*recoil,.24*lead-.095*relax-twist*.76+idle*.073*Math.sin(time*.85),mix(4,0),w)
   if(bones.cape)turn('cape',.09+.28*amp+.48*air+.085*wind+.043*Math.sin(time*4),.035*Math.sin(time*2)-turnLean*.26,0,w)
   // Hold the same wrist for the whole swing, even when crossing the anchor.
   const line=swinging?root.parent.worldToLocal(target.position.clone()).sub(V(webSide?.19:-.19,1.49,0)).applyQuaternion(q.copy(pose.chest.last).invert()).normalize():null
@@ -387,7 +401,8 @@ function prepareMotion(root,bones,index,height){
     spread=.44-.23*flight+sign*suit.bank*.2
     fore=.13;wrist=1.03
    }else if(swinging){
-    upper=right===!!webSide?2.62:-.94;fore=.19;spread=right===!!webSide?.12:.54
+    upper=right===!!webSide?2.62:-.81+.48*drive
+    fore=.24+.22*(1-swing.tension);spread=right===!!webSide?.12:.54
     const folded=right!==!!webSide
     thigh=folded?.79+.34*rise:-.29+.2*rise
     shin=folded?-1.03-.3*rise:-.35-.25*(1-rise)
@@ -408,6 +423,8 @@ function prepareMotion(root,bones,index,height){
    }else if(index===4&&mjolnirThrow>0&&right){
     upper=1.58+1.17*Math.exp(-castAge*12);fore=.16;spread=.1
    }
+   upper+=relax*(sign*.15-.12+.045*Math.sin(time*1.8+sign))-.14*inertia
+   fore+=relax*(.18-sign*.09+.04*breath)
    const j=right?12:5
    // Keep bulky armour clear of the ribcage, even when the performer
    // crossed their elbow in front of the torso.
@@ -415,17 +432,18 @@ function prepareMotion(root,bones,index,height){
    const clearance=heavy?.26:index===4?.16:.09
    const abduction=sign*Math.max(clearance,outward)
    if(agile){
+    const casting=reaching&&right===!!reaching.hand
     const pulling=swinging&&right===!!webSide
-    const flex=T.MathUtils.clamp(mix(j+2,fore),.1,pulling?.38:1.78)
+    const flex=casting?.18:T.MathUtils.clamp(mix(j+2,fore),.1,pulling?.38:1.78)
     const reach=pulling?Math.atan2(Math.max(0,-line.z),-line.y):0
-    const shoulder=pulling?T.MathUtils.clamp(reach-.12,1.35,3.04):T.MathUtils.clamp(mix(j,upper),-1.08,2.76)
-    const sweep=pulling?T.MathUtils.clamp(sign*line.x,.075,.9):climbing?.15:Math.max(.14,Math.min(.52,Math.abs(abduction)))
+    const shoulder=casting?2.28:pulling?T.MathUtils.clamp(reach-.12,1.35,3.04):T.MathUtils.clamp(mix(j,upper),-1.08,2.76)
+    const sweep=casting?.32:pulling?T.MathUtils.clamp(sign*line.x,.075,.9):climbing?.15:Math.max(.14,Math.min(.52,Math.abs(abduction)))
     // Bring the forearm inward only while the elbow is in front of the body.
     const inward=.19*amp*Math.max(0,Math.sin(shoulder+flex))
     const smooth=first?1:1-Math.exp(-(swinging?15:18)*d)
     turn(side+'Arm',shoulder,sign*inward,sign*sweep,smooth,11*d)
     turn(side+'Elbow',flex,0,-sign*.04,smooth,12*d)
-    turn(side+'Hand',pulling?.14:climbing?.38:-.07,0,0,smooth)
+    turn(side+'Hand',casting?.41:pulling?.14:climbing?.38:-.07,0,0,smooth)
    }else if(heavy&&punch>0&&sign===skill.side){
     turn(side+'Arm',.24+1.45*punch,0,sign*.22,w)
     turn(side+'Elbow',1.18-punch,0,0,w)
@@ -442,24 +460,27 @@ function prepareMotion(root,bones,index,height){
     turn(side+'Elbow',Math.min(carry?1.04:heavy?1.42:1.86,mix(j+2,fore)),0,-sign*.07,w)
     turn(side+'Hand',wrist,0,0,w)
    }
-   const tuck=pull*(sign===bank?-.41:.52)
-   turn(side+'Hip',mix(j+3,thigh)+tuck+curl*.48,0,sign*(.045+pull*.17)+mix(j+4,0)*.48,w)
-   turn(side+'Knee',mix(j+5,shin)-Math.max(0,tuck)*.81,0,0,w)
+   const tuck=pull*(sign===bank?-.39+.48*exchange:.51-.47*exchange)+.23*drive
+   const stagger=relax*sign*(agile?.19:heavy?.105:.085)
+   const flex=stance*.68+.045*relax+.07*Math.abs(inertia)*grounded
+   turn(side+'Hip',mix(j+3,thigh)+tuck+curl*.48+flex+stagger,-.07*sign*relax,sign*(.045+pull*.17+stance*.43)+mix(j+4,0)*.48,w)
+   turn(side+'Knee',mix(j+5,shin)-Math.max(0,tuck)*.81-2*flex,0,0,w)
    const footPitch=flying?-.24+.13*suit.pace:-(thigh+shin)*.79-.22*bend
    // The source toe points down at rest, while the game boots rest flat.
-   turn(side+'Foot',mix(j+6,footPitch+.32)-.32,0,0,w)
+   turn(side+'Foot',mix(j+6,footPitch+.32)-.32+flex-stagger,0,0,w)
   }
   for(const f of fist){
    const curl=skill.age<.5||smashing?1:.18
    f.b.quaternion.slerp(q.setFromAxisAngle(f.axis,f.angle*curl).premultiply(f.rest),w)
   }
   for(const f of fingers){
-   const grip=climbing?.08:swinging&&f.web&&f.side===webSide?1.16:.22+.72*amp
+   const casting=(reaching&&f.side===reaching.hand)||(skill.age<.52&&skill.focus&&f.side===skill.hand)
+   const grip=climbing?.08:(casting||swinging&&f.side===webSide)?(f.web?1.16:.06):.22+.72*amp
    f.amount+=(grip-f.amount)*w
    f.b.quaternion.copy(f.rest).multiply(q.setFromAxisAngle(hinge,f.amount*f.curl))
   }
   root.position.y=0
-  root.position.x=.035*amp*Math.cos(phase)
+  root.position.x=weightShift
   if(air<1){
    root.parent.updateWorldMatrix(true,false);root.updateMatrixWorld(true)
    let offset=Infinity
@@ -474,6 +495,30 @@ function prepareMotion(root,bones,index,height){
    groundY=first?contact:Math.max(contact,groundY+(contact-groundY)*(1-Math.exp(-48*d)))
   }else groundY=0
   root.position.y=groundY*(1-air)
+  // Aim the wrist after the captured torso twist. Limit the correction
+  // when the anchor passes behind the shoulder during release.
+  if(agile){
+   function aimWrist(side,end,blend){
+    const arm=bones[side+'Arm'],hand=bones[side+'Hand']
+    const origin=arm.getWorldPosition(V())
+    const current=hand.getWorldPosition(V()).sub(origin).normalize()
+    const desired=end.clone().sub(origin).normalize()
+    const delta=new T.Quaternion().setFromUnitVectors(current,desired)
+    const parent=arm.parent.getWorldQuaternion(new T.Quaternion())
+    delta.premultiply(parent.clone().invert()).multiply(parent)
+    arm.quaternion.slerp(arm.quaternion.clone().premultiply(delta),blend*Math.min(1,1.28/Math.max(.001,delta.angleTo(new T.Quaternion()))))
+   }
+   if(swinging)aimWrist(webSide?'r':'l',target.position,T.MathUtils.smoothstep(castAge,0,.12)*(1-exchange*.87))
+   if(reaching)aimWrist(reaching.hand?'r':'l',reaching.anchor,T.MathUtils.smoothstep(reaching.age,0,.14))
+   if(!reaching&&skill.focus?.visible&&skill.age<.62&&(!swinging||skill.hand!==webSide)){
+    const side=skill.hand?'r':'l',t=skill.age
+    const reach=T.MathUtils.smoothstep(t,0,.115)*(1-T.MathUtils.smoothstep(t,.23,.62))
+    turn(side+'Arm',1.54,0,skill.hand?.14:-.14,reach)
+    turn(side+'Elbow',.12,0,0,reach)
+    turn(side+'Hand',.45,0,0,reach)
+    aimWrist(side,skill.focus.children[0].getWorldPosition(V()),reach)
+   }
+  }
   first=false
   if(bones.weapon)bones.weapon.visible=mjolnirThrow<=0||castAge<.24
  }
@@ -535,13 +580,20 @@ function prepareMotion(root,bones,index,height){
   }
   if(bones.cape)turn('cape',.14+.05*Math.sin(phase),0,0,1)
  }
- function cardPose(phase,t){
+ function cardPose(phase,t,launch=false){
   root.position.set(0,0,0)
   seated(phase)
-  leapAngles(index,phase,t,turn)
+  if(launch)launchAngles(index,phase,t,turn)
+  else leapAngles(index,phase,t,turn)
   if(bones.cape)turn('cape',.14+.53*Math.sin(pi*T.MathUtils.smoothstep(t,.28,1.6)),0,0,1)
  }
- return {root,bones,update,height,stagePose,solo,seated,cardPose}
+ function returnPose(phase,air,progress,impact){
+  root.position.set(0,0,0)
+  seated(phase)
+  returnAngles(index,phase,air,progress,impact,turn)
+  if(bones.cape)turn('cape',.14+.05*Math.sin(phase)+air*(index===2?.24:.57),0,air*.12,1)
+ }
+ return {root,bones,update,height,stagePose,solo,seated,cardPose,returnPose}
 }
 
 function disposeObject(root){

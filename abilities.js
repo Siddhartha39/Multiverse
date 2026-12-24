@@ -15,6 +15,10 @@ function castSkill(){
  const p=avatar.position
  skill.age=0;skill.hits.clear();skill.side*=-1
  skill.focus=nearest()
+ if(i===0){
+  skill.hand=active?1-webSide:Number(avatar.worldToLocal(skill.focus.position.clone()).x>=0)
+  skill.hit=.105+Math.min(.135,p.distanceTo(skill.focus.position)/190)
+ }
  skill.cool=[1.4,1.7,3,.48,3.4,2][i]
  if(i===3){
   const aim=skill.focus.position.clone().sub(p);aim.y=0
@@ -40,7 +44,7 @@ function updateSkill(d,p){
  for(const core of cores){
   if(!core.visible)continue
   const dist=p.distanceTo(core.position)
-  if(i===0&&core===skill.focus&&t>.18){
+  if(i===0&&core===skill.focus&&t>skill.hit){
    core.position.lerp(p,1-Math.exp(-5*d));core.position.y=0
   }
   if(i===1&&core===skill.focus&&t>=.52)skill.hits.add(core)
@@ -214,9 +218,7 @@ function energyEffects(p,ray,flash,arc,hand){
  }
  if(!goal||t>1.25)return
  if(i===0){
-  const from=jointPosition(webSide?'lHand':'rHand',hand)
-  ray(from,goal,.018)
-  for(let n=0;n<8;n++)ray(goal,goal.clone().add(V(Math.cos(n*pi/4),Math.sin(n*pi/4),0).multiplyScalar(.68)),.012)
+  if(t>=skill.hit&&t<skill.hit+.16)flash(2,goal,.55*(1-(t-skill.hit)/.16))
  }else if(i===1&&t<.76){
   const chest=jointPosition('chest',()=>p.clone().add(V(0,1.36,0)))
   chest.y+=.17;chest.add(V(0,0,-.22).applyQuaternion(avatar.quaternion))

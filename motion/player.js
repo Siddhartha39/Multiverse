@@ -8,7 +8,16 @@ const performancePose=(()=>{
  function read(track,progress){
   const frames=capturedClips[track],f=clamp(progress)*(frames.length-1)
   const lo=Math.floor(f),hi=Math.min(lo+1,frames.length-1)
-  for(let j=0;j<19;j++)sample[j]=(frames[lo][j]+(f-lo)*(frames[hi][j]-frames[lo][j]))*.001
+  // Continuous tangents through the loop seam avoid a hitch at heel strike.
+  const loop=track==='walk'||track==='run'||track==='sprint'
+  const count=frames.length-1,u=f-lo
+  const prev=frames[loop?(lo+count-1)%count:Math.max(0,lo-1)]
+  const next=frames[loop?(hi+1)%count:Math.min(count,hi+1)]
+  for(let j=0;j<19;j++){
+   const a=frames[lo][j],b=frames[hi][j]
+   const m=(b-prev[j])*.5,n=(next[j]-a)*.5
+   sample[j]=(a+u*(m+u*(3*(b-a)-2*m-n+u*(2*(a-b)+m+n))))*.001
+  }
  }
  // Compose weighted layers. The unused weight goes to the live game pose.
  function layer(track,t,amount,mask){

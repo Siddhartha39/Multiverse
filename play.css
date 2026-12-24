@@ -126,7 +126,14 @@ body.launching .departed .seat{visibility:hidden}
 body.launching .departed:after{opacity:0;transition:opacity .4s}
 body:not(.launching) #cards .seat{pointer-events:auto;cursor:pointer;clip-path:inset(0 12%)}
 
+.assembling :is(main,header){opacity:var(--intro-focus,1)}
 .assembling #stageTitle{display:none}
 .assembling #cards{scroll-snap-type:none}
 .assembling #introOverlay{background:rgba(3,6,13,var(--arrival-dim,0))}
 .assembling #skipIntro{background:#080d17a8}
+
+#scene canvas{position:absolute;pointer-events:none}
+.play #scene canvas{display:none}
+@media(max-aspect-ratio:4/5){
+ body:not(.play) #veil{background:linear-gradient(#01051098,transparent 15%,transparent 31%,#02081294 48%,#020711ea 78%)}
+}

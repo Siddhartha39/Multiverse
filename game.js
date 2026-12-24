@@ -76,7 +76,7 @@ function render(){
 render()
 
 function popup(title,body){box.innerHTML='<div class=row><div class=label>'+title+'</div><button aria-label="Close" onclick="box.close()">✕</button></div>'+body;if(!box.open)box.showModal()}
-function portfolio(){reset();popup('Siddhartha Singh',worlds.slice(0,5).map(([n,t,s],j)=>'<button onclick="detail('+j+')">'+s+'<small>'+t+' →</small></button>').join('')+'<br>'+link('','GitHub')+(i>=0?'<button onclick="home()">Exit world</button>':''))}
+function portfolio(){reset();popup('Siddhartha Singh',worlds.slice(0,5).map(([n,t,s],j)=>'<button onclick="detail('+j+')">'+s+'<small>'+t+' →</small></button>').join('')+'<br>'+link('','GitHub')+(i>=0?'<button onclick="returnToCards()">Exit world</button>':''))}
 menu.onclick=portfolio
 function detail(j,won=false){let [n,t,s,col,p]=worlds[j],next=worlds.findIndex((_,k)=>!done.has(k))
 popup(won?t+' cleared':t,'<h2>'+s+'</h2><p>'+p+'</p>'+(j===1?link('Cyberguard-AI','CyberGuard AI'):'')+([1,5].includes(j)?link('portfolio-nevermore','Nevermore'):'')+(j===0?link('','GitHub'):'')+'<button class=cta onclick="fly('+(won?next:j)+')">'+(won?(next===5?'Enter Nevermore':'Next · '+worlds[next][1]):'Explore '+t)+' →</button><button onclick="portfolio()">Portfolio index</button>')}
@@ -84,9 +84,9 @@ popup(won?t+' cleared':t,'<h2>'+s+'</h2><p>'+p+'</p>'+(j===1?link('Cyberguard-AI
 const T=THREE,V=(...a)=>new T.Vector3(...a),pi=Math.PI,rand=Math.random
 const powers=['Web Swing','Repulsor Flight','Eldritch Blink','Gamma Smash','Bifrost Bolt','Shadow Rush']
 const tips=[
- 'Q Swing · Hold to chain · E Roof zip · F Rooftop bio',
+ 'Q Start / release swing · E Roof zip · F Rooftop bio',
  'Q Flight · Space Rise · C Descend · Shift Boost · E Repulsor',
- 'Q Blink · E Draw portal / change destination · F Enter',
+ 'Q Blink · E Draw / change preview · F Return',
  'Q Gamma smash · Break rocks',
  'Q throws Mjolnir · E calls Bifrost Lightning · Throne Contact (F)',
  'Explore the misty forest & Nevermore Secret Archive (F)'
@@ -124,13 +124,15 @@ function build(preview=false){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   if(T.ACESFilmicToneMapping)renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.12
+  if(gfxQuality!=='high')sun.position.set(30,54,21)
   sun.castShadow=useShadows
-  const smRes=gfxQuality==='high'?1024:512
+  const smRes=gfxQuality==='high'?1536:1024
   sun.shadow.mapSize.set(smRes,smRes)
   Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.5,far:48})
   if(gfxQuality==='medium')Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,far:110})
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.normalBias=.018
+  sun.shadow.normalBias=gfxQuality==='high'?.022:.055
+  sun.shadow.bias=-.00018
  }
  ambient=new T.PointLight(color,9,5);S.add(ambient)
  hero(glow,preview)
@@ -146,7 +148,7 @@ function build(preview=false){
  ground.receiveShadow=true
  for(let [type,m,arr] of batches.values()){
   let geo=[()=>new T.BoxGeometry(),()=>new T.OctahedronGeometry(),()=>new T.CylinderGeometry(.46,.57,1,8),()=>new T.IcosahedronGeometry(1,gfxQuality==='high'?1:0),()=>new T.ConeGeometry(.58,1,8)][type]()
-  let o=new T.InstancedMesh(geo,m,arr.length);arr.forEach((v,k)=>o.setMatrixAt(k,v));o.receiveShadow=!!m.isMeshStandardMaterial;o.castShadow=m.isMeshStandardMaterial&&type!==1;S.add(o)
+  let o=new T.InstancedMesh(geo,m,arr.length);arr.forEach((v,k)=>o.setMatrixAt(k,v));o.receiveShadow=!!m.isMeshStandardMaterial;o.castShadow=!!m.isMeshStandardMaterial&&type!==1;S.add(o)
  }
  cores=[]
  if(!inStreet)for(let k=0;k<3;k++){
@@ -159,11 +161,7 @@ function build(preview=false){
   cores.push(root)
  }
  beam=mesh(S,new T.CylinderGeometry(.04,.06,1,6),glow);beam.visible=false
- webStrands=[
-  mesh(S,new T.CylinderGeometry(.016,.016,1,6),lit(0xffffff)),
-  mesh(S,new T.CylinderGeometry(.01,.01,1,6),lit(0xbae6fd))
- ]
- webStrands.forEach(s=>s.visible=false)
+ webStrands=i===0?[webCable()]:[]
  shockRing=mesh(S,new T.RingGeometry(.8,1.15,32),new T.MeshBasicMaterial({color,side:T.DoubleSide,transparent:true,opacity:.85}))
  shockRing.rotation.x=-pi/2;shockRing.visible=false
 
@@ -187,7 +185,56 @@ let view=document.createElement('canvas');view.id='view';fx.before(view)
 function fit(){inspectDirty=true;resize();if(!C)return;C.aspect=w/h;C.updateProjectionMatrix();if(!renderer.cpu)renderer.outputColorSpace=T.SRGBColorSpace;renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)}
 onresize=fit
 function reset(){moveX=moveZ=0;drag=null;knob.style.transform='';for(let k in keys)keys[k]=false}
+let heroReturn=null
+function returnToCards(after){
+ if(heroReturn||i<0)return
+ const index=i
+ // Keep the active skeleton alive when the rest of the world is released.
+ if(glbRig){
+  glbRig.root.removeFromParent()
+  stagedModels.set(index,glbRig)
+ }
+ home()
+ const card=cards.children[index]
+ if(!card||renderer.cpu||matchMedia('(prefers-reduced-motion: reduce)').matches){
+  after?.()
+  return
+ }
+ const menu=document.querySelectorAll('main,header,footer')
+ menu.forEach(node=>node.inert=true)
+ document.body.classList.add('assembling')
+ introOverlay.classList.add('opening')
+ introOverlay.hidden=false
+ introOverlay.prepend(view)
+ const skip=document.getElementById('skipIntro')
+ const label=skip.textContent
+ skip.textContent='Skip return ↗'
+ const arrival=createArrivals(performance.now(),index)
+ function finish(){
+  if(!heroReturn)return
+  heroReturn=null
+  arrival.dispose()
+  fx.before(view)
+  introOverlay.hidden=true
+  document.body.classList.remove('assembling')
+  document.body.style.removeProperty('--arrival-dim')
+  menu.forEach(node=>node.inert=false)
+  seatLoop.sync(index,last)
+  seatLoop.draw(last)
+  skip.onclick=null;skip.textContent=label
+  card.focus({preventScroll:true})
+  after?.()
+ }
+ skip.onclick=finish
+ heroReturn={finish,draw(t){
+  seatLoop.paint(t,index)
+  if(arrival.draw(t))finish()
+ }}
+ heroReturn.draw(last)
+}
+
 function home(preserveCards=false){
+ c.clearRect(0,0,w,h)
  inStreet=false;sequence=null;cinema.hidden=true
  releaseWindows()
  drawnGate=crossing=nearStation=null
@@ -240,7 +287,7 @@ function fly(j,street=false,fromCard=false){
 function showWorldControls(j){
  showAbilityControls()
  daynight.textContent=S.userData.night?'☀ Day':'☾ Night'
- hint.textContent=j===0?'WASD Move · Hold Q Swing · E Roof · Space Jump · F Inspect · Drag to turn':'WASD Move · C Walk · Shift Sprint · Space Jump · Q/E Powers · F Inspect · R View'
+ hint.textContent=j===0?'WASD Move · Q Auto swing · E Roof · Space Jump · F Inspect · Drag to turn':'WASD Move · C Walk · Shift Sprint · Space Jump · Q/E Powers · F Inspect · R View'
  if(j===1)hint.textContent='WASD Fly · Shift Boost · Drag to steer · F Inspect'
  cast.textContent=powers[i];hud.innerHTML=roster[i]+" • "+worlds[i][1]+' · <span id=progress>0 / 3</span><br><small>'+tips[i]+' · X '+skillNames[i]+'</small>';tone(240)
 }
@@ -306,7 +353,6 @@ function power(isQ=false){
  windup=0;castAge=0
  if(i===0){
   attachLine()
-  if(active&&target)webSide=avatar.worldToLocal(target.position.clone()).x<0?0:1
   return
  }
  if(i===1)return toggleFlight()
@@ -335,7 +381,7 @@ function smashLanding(){
  shakeTime=.28;foley('smash')
  shockRing.position.copy(avatar.position);shockRing.position.y+=.09
  shockRing.scale.setScalar(.4);shockRing.visible=true
-   // Shatter nearby destructible Sakaar rocks
+   // Shatter nearby destructible gorge rocks
   for(let rock of destructibles){
    if(rock.userData.alive&&rock.position.distanceTo(avatar.position)<12){
     rock.userData.alive=false
@@ -361,11 +407,14 @@ for(const [button,key] of [[jump,'up'],[liftDown,'down']]){
  button.onlostpointercapture=()=>{if(suit)suit[key]=false}
 }
 cast.onpointerdown=e=>{
- if(i===0){cast.setPointerCapture(e.pointerId);swing.held=true;power()}
+ if(i===0){cast.setPointerCapture(e.pointerId);power()}
 }
-cast.onlostpointercapture=()=>{swing.held=false}
 cast.onclick=e=>{if(i!==0||!e.detail)power(false)};jump.onclick=leap
 onkeydown=e=>{
+ if(heroReturn){
+  if(e.key==='Escape')heroReturn.finish()
+  return
+ }
  if(typeof cardJump!=="undefined"&&cardJump){if(e.key==="Escape")cardJump.skip=true;return}
  let k=e.key.toLowerCase();if(box.open||i<0)return
  if(crossing)return
@@ -388,7 +437,7 @@ onkeydown=e=>{
  if(k==='f'&&!e.repeat)doInteract()
  if(k==='n'&&!e.repeat)toggleDayNight()
  if(k==='v'&&!e.repeat)cycleWeather()
- if(k==='escape')home()
+ if(k==='escape')returnToCards()
 }
 onkeyup=e=>keys[e.key.toLowerCase()]=false;onblur=reset
 view.onpointerdown=e=>{if(inStreet)return;drag=[e.clientX,e.clientY,e.pointerId];view.setPointerCapture(e.pointerId)}
@@ -500,20 +549,17 @@ function tick(d){
    circle.rotation.y=dir
   })
  }else ripple(speed,d)
- shadow.position.set(p.x,p.y-altitude+.026,p.z);shadow.material.opacity=Math.max(0,1-altitude*.17)
+ // Keep contact shadows above raised paving and the palace causeway.
+ const paving=i===0&&Math.abs(p.x)>6.1?.085:i===4&&Math.abs(p.x)<2.5?.039:0
+ shadow.position.set(p.x,p.y-altitude+.031+(rooftop?0:paving),p.z)
+ const softness=1+Math.min(1,altitude*.17)
+ shadow.scale.setScalar(softness*(i===3?1.38:1))
+ shadow.material.opacity=(gfxQuality==='high'?.62:.92)*Math.max(0,1-altitude*.19)
+
  ambient.position.copy(p).add(V(0,1.7,1));ambient.intensity+=((active?2.3:.42)-ambient.intensity)*(1-Math.exp(-12*d))
  particles.rotation.y=time*.018;particles.position.y=Math.sin(time)*.5
 
- webStrands.forEach((s,idx)=>{
-  s.visible=i===0&&active>0&&!!target&&castAge>.145
-  if(s.visible){
-   let a=jointPosition(webSide?'rHand':'lHand',()=>arms[webSide][1].localToWorld(V(idx*.025,-.24,0))),b=target.position.clone()
-   b.lerpVectors(a,b,T.MathUtils.smoothstep(castAge,.145,.235))
-   s.position.lerpVectors(a,b,.5);s.scale.set(1,a.distanceTo(b),1)
-   s.quaternion.setFromUnitVectors(up,b.sub(a).normalize())
-  }
- })
-
+ if(i===0)updateWeb()
  if(shockRing&&shockRing.visible){
   shockRing.scale.addScalar(11*d)
   shockRing.material.opacity=Math.max(0,1-shockRing.scale.x/7)
@@ -536,7 +582,7 @@ function tick(d){
   if(skill.hits.has(o)||(i!==1||p.y<3)&&Math.hypot(p.x-o.position.x,p.z-o.position.z)<hitDist||mjHit||active&&i===4&&o===target&&active<.22){
    o.visible=false;score++;document.getElementById('progress').textContent=score+' / 3';tone(560+score*120)
    if(!flying&&o===target&&!smashing&&i!==0){active=0;velocity.multiplyScalar(.22)}
-   if(score===3){let j=i;if(i<5)done.add(i);try{localStorage.mv039=JSON.stringify([...done])}catch{}home();detail(j,true);return}
+   if(score===3){let j=i;if(i<5)done.add(i);try{localStorage.mv039=JSON.stringify([...done])}catch{}returnToCards(()=>detail(j,true));return}
    break
   }
  }
@@ -569,8 +615,17 @@ function tick(d){
  focus.x+=cos*.36*(1-intro);focus.z+=sin*.36*(1-intro)
  if(shakeTime>0&&!matchMedia("(prefers-reduced-motion: reduce)").matches)focus.add(V((rand()-.5)*.28,(rand()-.5)*.28,(rand()-.5)*.28))
  if(gfxQuality==='high'){
-  keyLight.position.copy(p).add(V(10,18,7));keyLight.target.position.copy(p)
- }else keyLight.position.set(30,54,21)
+  // Snap the moving shadow volume to its texel grid to reduce shimmer.
+  const unit=24/keyLight.shadow.mapSize.x
+  keyLight.target.position.copy(p).divideScalar(unit).round().multiplyScalar(unit)
+  keyLight.position.copy(keyLight.target.position).add(V(10,18,7))
+ }else if(gfxQuality==='medium'&&i===0){
+  const band=Math.round(p.z/32)*32
+  if(keyLight.target.position.z!==band){
+   keyLight.target.position.z=band;renderer.shadowMap.needsUpdate=true
+  }
+  keyLight.position.set(30,54,21+band)
+ }
  intro=Math.max(0,intro-d*(drag||speed>.2||air||active?4:.46))
  let orbit=yaw+2.61*intro*intro*(3-2*intro)
  let offset=V(-Math.sin(orbit)*Math.cos(pitch),Math.sin(pitch),Math.cos(orbit)*Math.cos(pitch))
@@ -581,6 +636,7 @@ function tick(d){
  else if(intro>0)C.position.copy(focus).add(offset)
  else C.position.lerp(focus.clone().add(offset),1-Math.exp(-11*d))
  C.lookAt(focus)
+ if(i===0)C.rotateZ(swing.roll)
  if(i===1&&!suit.reduced)C.rotateZ(suit.bank*.105*suit.power)
  const fov=i===1?54+suit.power*(5+12*suit.pace):i===0?54+13*swing.follow:active?69:54
  C.fov+=(fov-C.fov)*(1-Math.exp(-6*d));C.updateProjectionMatrix();renderWindows(d);renderer.render(S,C)
@@ -656,11 +712,15 @@ if(frameMeter){
  document.body.append(frameMeter)
 }
 let meterTime=0,meterFrames=0
-let sparks=Array.from({length:175},()=>[rand(),rand(),rand()])
+
 function frame(t){requestAnimationFrame(frame);let d=Math.min(.05,(t-last)/1000);last=t;if(box.open||document.hidden||(i>=0&&examining&&!inspectDirty))return;time+=d
-if(introActive){entrance?.draw(t);return}
-c.clearRect(0,0,w,h)
+if(introActive){
+ if(introOverlay.classList.contains('opening'))orbit.draw(d)
+ entrance?.draw(t);return
+}
+if(i>=0)c.clearRect(0,0,w,h)
 if(cardJump){cardJump.draw(d);return}
+if(heroReturn){orbit.draw(d);heroReturn.draw(t);return}
 if(i>=0){
  if(inStreet)return sequence.tick(d)
  if(crossing)return portalFrame(d)
@@ -673,7 +733,8 @@ if(i>=0){
  return examining?showModel():tick(d)
 }
 seatLoop.draw(t)
-for(let [a,b,k] of sparks){c.fillStyle='rgba(255,155,68,'+k+')';c.fillRect(a*w+Math.sin(time+k*90)*12,((b-time*.045*k)%1+1)%1*h,k*3,k*2)}}
+orbit.draw(d)
+}
 requestAnimationFrame(frame)
 
 function CPU(canvas){
@@ -810,7 +871,9 @@ function powerEffects(color){
    const point=a=>center.clone().add(V(Math.cos(a)*r*Math.cos(yaw),1.1+Math.sin(a)*r,Math.cos(a)*r*Math.sin(yaw)))
    for(let k=0;k<48;k++)ray(point(k*pi/24),point((k+1)*pi/24),.021)
   }else if(i===0&&active){
-   flash(0,jointPosition(webSide?'rHand':'lHand',()=>arms[webSide][1].localToWorld(V(0,-.24,0))),.27)
+   if(castAge<.18)flash(0,jointPosition(webSide?'rHand':'lHand',()=>arms[webSide][1].localToWorld(V(0,-.24,0))),.29*Math.sin(pi*castAge/.18))
+   const contact=castAge-swing.hit
+   if(contact>=0&&contact<.15)flash(1,target.position,.68*(1-contact/.15))
   }else if(i===5&&active){
    const at=p.clone().add(V(0,1,0))
    flash(0,at,1.05)
@@ -878,6 +941,7 @@ function animateLandscape(d,{trafficLights,trafficCars,pedestrians,destructibles
   else if(anim.type==='flame')anim.o.scale.y=.8+.35*Math.sin(time*12+anim.phase)
   else if(anim.type==='holo'){anim.o.position.y=anim.baseY+Math.sin(time*2.5+anim.phase)*.18;anim.o.rotation.y+=1.5*d}
   else if(anim.type==='orbit')anim.o.rotation.y=time*.075
+  else if(anim.type==='spray')anim.o.position.y=anim.baseY+.59*Math.sin(time*1.45+anim.phase)
   else if(anim.type==='waterfall'&&anim.o.material.map)anim.o.material.map.offset.y=time*.67
  }
 
@@ -911,7 +975,7 @@ function animateLightweightHero(amp,air,flying,speed){
     arm.rotation.z=(n?1:-1)*(i===3?.16:.12)
    }
    if(i===0&&active){
-    arm.rotation.x=n===webSide?2.86:-.93;elbow.rotation.x=n===webSide?.22:.59
+    arm.rotation.x=n===webSide?2.86:swing.next?2.3:-.93;elbow.rotation.x=n===webSide?.22:.59
     body.rotation.x=.29;hip.rotation.x=n?-.45:1.04;knee.rotation.x=n?-.29:-1.39
    }
    if(i===0&&climbing){

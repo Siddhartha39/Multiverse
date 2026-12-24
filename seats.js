@@ -10,14 +10,14 @@ function seatedAngles(j,phase,turn){
  turn('head',lean*.8-.04+.067*Math.sin(2*phase),look*Math.sin(phase-.4),-.043*shift,1)
  for(const side of ['l','r']){
   const sign=side==='r'?1:-1
-  const kick=[.29,.14,.1,.09,.17,.23][j]*Math.sin(2*phase+sign*1.12)
+  const kick=[.26,.12,.09,.075,.13,.19][j]*Math.sin(2*phase+sign*1.12)*(.68+.32*Math.sin(phase+sign))
   const braced=(j===1||j===4)&&sign===1
   turn(side+'Hip',1.54+.045*sign,-sign*spread,.06*sign,1)
   turn(side+'Knee',-1.66+kick-.09*sign,0,0,1)
   turn(side+'Foot',-.22-kick*.42,0,sign*.05,1)
   turn(side+'Arm',braced?-.15:.53+.08*sign-.048*breath,sign*.16,sign*(braced?.27:spread*.94),1)
-  turn(side+'Elbow',braced?.19:1.08+.07*shift,sign*.19,0,1)
-  turn(side+'Hand',-.48+.08*breath,0,0,1)
+  turn(side+'Elbow',braced?.19:1.08+.07*Math.sin(phase+.48+sign*.35),sign*.19,0,1)
+  turn(side+'Hand',-.43+.07*Math.sin(phase-.54+sign),sign*.06*shift,0,1)
  }
 }
 
@@ -34,6 +34,7 @@ function lightweightSeat(index){
   }
   const turn=(key,x,y,z)=>bones[key]?.rotation.set(x,y,z,'YXZ')
   return {root:avatar,bones,height:1.9,seated:phase=>seatedAngles(index,phase,turn),
+   returnPose:(phase,a,p,b)=>returnAngles(index,phase,a,p,b,turn),
    arrive:(phase,t)=>leapAngles(index,phase,t,turn)}
  }finally{bindWorld(old);portrait=head}
 }
@@ -52,7 +53,7 @@ const seatLoop=(()=>{
   const pending=[]
   for(let j=0;j<cards.children.length;j++){
    if(cache[j]?.length===frames)continue
-   cache[j]=[]
+   cache[j]??=[]
    if(stagedModels.has(j))add(j,stagedModels.get(j))
    else if(!modelFiles[j])add(j,lightweightSeat(j))
    else pending.push(j)
@@ -117,7 +118,12 @@ const seatLoop=(()=>{
    const j=cursor++%n
    if(actors.has(j)){bake(j,actors.get(j));break}
   }
-  for(let j=0;j<n;j++){
+  paint(t)
+ }
+ // Replay the existing seats without resizing the portal's WebGL canvas.
+ function paint(t,except=-1){
+  for(let j=0;j<cards.children.length;j++){
+   if(j===except)continue
    const seq=cache[j]
    if(!seq?.length)continue
    const button=cards.children[j],canvas=button.firstElementChild
@@ -134,5 +140,8 @@ const seatLoop=(()=>{
   for(const rig of actors.values())if(!rig.update)disposeObject(rig.root)
   actors.clear();loaded=false;stage=cam=pivot=rim=null
  }
- return {draw,stop}
+ function sync(j,t){
+  if(cache[j])cache[j].start=t
+ }
+ return {draw,stop,paint,sync}
 })()
