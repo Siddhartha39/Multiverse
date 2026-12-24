@@ -55,10 +55,10 @@ function foley(kind){
 const introTrack='music/The Avengers Ringtone.mp3'
 const worldTracks=[
  'music/Post Malone, Swae Lee - Sunflower (Spider-Man Into the Spider-Verse).mp3',
- null, // Iron Man (add song path here)
+ 'music/Legends Never Die  Avengers Endgame.mp3',
  null, // Doctor Strange (add song path here)
  null, // Hulk (add song path here)
- null, // Thor (add song path here)
+ 'music/SIENNA SPIRO - The End Of The World (From “Avengers Doomsday”).mp3',
  null  // Vesper (add song path here)
 ]
 let bgm=null,bgmSrc=''
