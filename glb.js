@@ -1,6 +1,6 @@
 // Self-contained GLB binary loader with PBR textures & skeletal rig support
-const modelFiles=['spiderman','ironman','strange','hulk','thor']
-const modelHeights=[1.86,1.96,1.91,2.36,2.07]
+const modelFiles=['spiderman','ironman','strange','hulk','thor',null,'doom','thanos']
+const modelHeights=[1.86,1.96,1.91,2.36,2.07,1.85,1.94,2.04]
 
 async function loadGLB(index,signal){
  const path=modelFiles[index]+'.glb'
@@ -161,7 +161,7 @@ function namedBones(index,nodes){
  const joint={}
  for(const bone of nodes){
   if(!bone.isBone)continue
-  const name=bone.name.toLowerCase().replace('mixamorig:','').replace(/_0[0-9]*$/,'')
+  const name=bone.name.toLowerCase().replace('mixamorig:','').replace(/(_\d+)+$/,'')
   for(const side of ['l','r']){
    const long=side==='l'?'left':'right'
    const names={
@@ -174,7 +174,7 @@ function namedBones(index,nodes){
    }
    for(const [key,aliases] of Object.entries(names))if(aliases.includes(name))joint[side+key]=bone
   }
-  if(['spine1','spine_02','spine_02.x'].includes(name))joint.chest=bone
+  if(['spine1','spine_02','spine_02.x'].includes(name)||(name==='spine'&&!joint.chest))joint.chest=bone
   if(['head','head.x'].includes(name))joint.head=bone
  }
  return joint

@@ -14,7 +14,8 @@ function createEntrance(){
   curtainReleased=true
   for(const actor of actors){
    actor.rig.root.removeFromParent()
-   stagedModels.set(actor.index,actor.rig)
+   if(actor.index<=4)stagedModels.set(actor.index,actor.rig)
+   else disposeObject(actor.rig.root)
   }
   disposeObject(scene3)
   scene3.clear()
@@ -50,7 +51,7 @@ function createEntrance(){
  function fallback(){
   ready=true;enterBtn.disabled=false;loadPct.textContent='';introOverlay.classList.add('flat')
  }
- const floor=-1.31
+ const floor=-1.42
  let duration=3
  // The near hand takes the upper grip. The lower one braces the hem.
  function gripHeight(side,near){
@@ -211,7 +212,7 @@ function createEntrance(){
     light.position.set(x,y,z);scene3.add(light)
    }
    curtain(-1);curtain(1)
-   const results=await Promise.allSettled([0,1].map(async index=>{
+   const results=await Promise.allSettled([6,7].map(async index=>{
     const rig=await loadGLB(index,controller.signal)
     if(closed){disposeObject(rig.root);return}
     const actor=group(scene3)
@@ -221,16 +222,16 @@ function createEntrance(){
      vertexShader:`varying vec2 p; void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
      fragmentShader:`varying vec2 p; void main(){gl_FragColor=vec4(.04,0.,.008,.87*(1.-smoothstep(.0,.5,length(p))));}`
     }))
-    actors.push({actor,rig,shadow,index,side:index?1:-1})
+    actors.push({actor,rig,shadow,index,side:index===7?1:-1})
     loadPct.textContent=actors.length===1?'Preparing the opening…':''
     lastDraw=-1
    }))
    if(closed)return
    if(results.some(r=>r.status==='rejected'))console.warn('One opening model could not be loaded')
    ready=true;enterBtn.disabled=false;loadPct.textContent=''
-   // Decode the remaining cast during the curtain sequence. A slow mesh
+   // Decode the playable cast during the curtain sequence. A slow mesh
    // can use the procedural skeleton without delaying the procession.
-   if(!reduced)for(const index of [2,3,4]){
+   if(!reduced)for(const index of [0,1,2,3,4]){
     if(closed)return
     try{
      const rig=await loadGLB(index,controller.signal)
