@@ -318,6 +318,7 @@ const orbit=(()=>{
   if(!motion.matches)elapsed+=d
   else{elapsed=0;center();focus.set(0,0)}
   const t=clock.value=elapsed
+  if(window.gyroParallax)pointer.set(window.gyroParallax.x,window.gyroParallax.y)
   focus.lerp(pointer,1-Math.exp(-4.1*d))
   cam.position.set(focus.x*1.12+.12*Math.sin(t*.16),focus.y*.74+.075*Math.sin(t*.21),12.071+.075*Math.cos(t*.13))
   cam.lookAt(focus.x*.31,focus.y*.21,0)

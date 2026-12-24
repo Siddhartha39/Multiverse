@@ -82,6 +82,7 @@ function openSettings(){
  reset()
  popup('Settings','<h2>Sound & Graphics</h2>'+
   '<button onclick="audio.click();openSettings()">Sound: '+(on?'ON':'OFF')+'</button>'+
+  '<button onclick="toggleGyro().then(openSettings)">Gyroscope: '+(gyroOn?'ON':'OFF')+'</button>'+
   '<button onclick="setGfx(\'high\')">Graphics: High '+(gfxQuality==='high'?'✓':'')+'</button>'+
   '<button onclick="setGfx(\'medium\')">Graphics: Medium '+(gfxQuality==='medium'?'✓':'')+'</button>'+
   '<button onclick="setGfx(\'low\')">Graphics: Low '+(gfxQuality==='low'?'✓':'')+'</button>'+
@@ -457,9 +458,49 @@ onkeydown=e=>{
  if(k==='f'&&!e.repeat)doInteract()
  if(k==='n'&&!e.repeat)toggleDayNight()
  if(k==='v'&&!e.repeat)cycleWeather()
+ if(k==='g'&&!e.repeat)toggleGyro()
  if(k==='escape')returnToCards()
 }
 onkeyup=e=>keys[e.key.toLowerCase()]=false;onblur=reset
+let gyroOn=false,gyroLast=null
+function onGyro(e){
+ if(e.alpha===null&&e.beta===null&&e.gamma===null)return
+ const a=e.alpha||0,b=e.beta||0,g=e.gamma||0
+ if(i<0){
+  window.gyroParallax={x:T.MathUtils.clamp(g/35,-1,1),y:T.MathUtils.clamp((b-45)/35,-1,1)}
+  return
+ }
+ if(!gyroLast){gyroLast={a,b};return}
+ let da=a-gyroLast.a
+ if(da>180)da-=360;if(da<-180)da+=360
+ const db=b-gyroLast.b
+ gyroLast={a,b}
+ if(examining){
+  inspectDirty=true;inspectYaw-=da*.012;inspectPitch=T.MathUtils.clamp(inspectPitch-db*.008,-.4,.65)
+ }else{
+  yaw-=da*.014;pitch=T.MathUtils.clamp(pitch-db*.01,.05,1.15)
+ }
+}
+async function toggleGyro(){
+ if(gyroOn){
+  gyroOn=false;gyroLast=null;window.gyroParallax=null
+  window.removeEventListener('deviceorientation',onGyro)
+  gyrobtn.textContent='Gyro: Off'
+  return
+ }
+ if(typeof DeviceOrientationEvent==='undefined'){gyrobtn.textContent='No Gyro';return}
+ try{
+  if(typeof DeviceOrientationEvent.requestPermission==='function'){
+   const res=await DeviceOrientationEvent.requestPermission()
+   if(res!=='granted'){gyrobtn.textContent='Gyro: Denied';return}
+  }
+ }catch{gyrobtn.textContent='Gyro: Blocked';return}
+ gyroOn=true;gyroLast=null
+ window.addEventListener('deviceorientation',onGyro,{passive:true})
+ gyrobtn.textContent='Gyro: On'
+}
+gyrobtn.onclick=toggleGyro
+
 view.onpointerdown=e=>{if(inStreet)return;drag=[e.clientX,e.clientY,e.pointerId];view.setPointerCapture(e.pointerId)}
 view.onpointermove=e=>{if(!drag||drag[2]!==e.pointerId)return
  if(examining){
