@@ -10,19 +10,43 @@ function createEntrance(){
   if(typeof openingProgressAt==='function')openingProgressAt(n,label)
   else loadPct.textContent=label+' · '+Math.round(n)+'%'
  }
- const loadingCast=new Set([0,1,2,3,4])
+ let loadingLabel='Loading Multiverse'
  async function stageCast(){
-  // Decode one model at a time after Start, in order of appearance.
-  for(const index of [0,1,2,3,4]){
-   await new Promise(resolve=>requestAnimationFrame(resolve))
+  // Decode sequentially to keep the peak memory cost down on phones.
+  for(let index=0;index<5;index++){
    if(closed)return
+   if(stagedModels.has(index))continue
+   loadingLabel='Loading '+roster[index]+' ('+(index+1)+'/5)'
+   targetPct=40+index*11
+   report(shownPct,loadingLabel)
    try{
-    const rig=await loadGLB(index,controller.signal)
+    const rig=await loadGLB(index,controller.signal,f=>{
+     targetPct=Math.max(targetPct,40+index*11+10*f)
+    })
     if(closed){disposeObject(rig.root);return}
     stagedModels.set(index,rig)
-   }catch(error){if(!closed)console.warn('Opening model unavailable',index,error)}
-   finally{loadingCast.delete(index)}
+   }catch(error){
+    if(closed)return
+    console.warn('Opening model unavailable',index,error)
+    loadingLabel=roster[index]+' could not load'
+    report(shownPct,loadingLabel)
+    enterBtn.firstChild.textContent='Retry loading '
+    enterBtn.disabled=false
+    enterBtn.onclick=()=>{
+     enterBtn.disabled=true
+     enterBtn.firstChild.textContent='Loading… '
+     enterBtn.onclick=open
+     stageCast()
+    }
+    return
+   }
   }
+  if(closed)return
+  shownPct=targetPct=100
+  ready=true;enteredAt=performance.now()
+  enterBtn.firstChild.textContent='Click to start '
+  enterBtn.disabled=false
+  report(100,'Ready')
  }
  let walkClock=0,pullClock=0,previousClock=null
  const approachTime=2.05
@@ -67,7 +91,6 @@ function createEntrance(){
   if(compactDevice)warmHeroSongs()
   try{ac??=new AudioContext();ac.resume?.().catch(()=>{})}catch{}
   if(reduced||!panels.length)return end()
-  stageCast()
   started=performance.now();introOverlay.classList.add('opening')
   enterBtn.disabled=true
  }
@@ -198,7 +221,7 @@ function createEntrance(){
   if(closed)return
   if(started===null&&targetPct>shownPct){
    shownPct=Math.min(targetPct,shownPct+Math.max(.5,(targetPct-shownPct)*.18))
-   report(shownPct,ready?'Start available':'Loading Multiverse')
+   report(shownPct,loadingLabel)
   }
   if(arrivals){
    if(arrivals.draw(clock))end()
@@ -226,7 +249,7 @@ function createEntrance(){
   if(t>duration+.83){
    releaseCurtain()
    document.body.classList.add('assembling')
-   arrivals=createArrivals(clock,-1,loadingCast)
+   arrivals=createArrivals(clock)
    arrivals.draw(clock)
    return
   }
@@ -257,7 +280,7 @@ function createEntrance(){
    const actorsLoaded=[0,0]
    const track=(index,fraction)=>{
     actorsLoaded[index-6]=fraction
-    targetPct=28+34*(actorsLoaded[0]+actorsLoaded[1])
+    targetPct=28+6*(actorsLoaded[0]+actorsLoaded[1])
    }
    track(6,0)
    // Keep Skip available, but never start the curtain before its actors settle.
@@ -281,8 +304,7 @@ function createEntrance(){
    // Pre-compile curtain & actor shaders so opening has zero frame-1 stutter
    for(const {actor} of actors)actor.visible=true
    if(renderer.compile)renderer.compile(scene3,camera)
-   targetPct=100;shownPct=100
-   ready=true;enteredAt=performance.now();enterBtn.disabled=started!==null;report(100,'Ready')
+   await stageCast()
   }catch(error){console.warn('Static opening',error);fallback()}
  }
  prepare()

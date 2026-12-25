@@ -294,7 +294,9 @@ function landscape(prop,stone,dark,glow){
 
  const floorColors=[0x22262e,0x2b3440,0x292632,0x3d4d2f,0xcab08b,0x2a2233]
  const floor=mat(floorColors[i],i===2?.62:i===1?.4:.1)
- ground=mesh(S,new T.PlaneGeometry(130,130),floor);ground.rotation.x=-pi/2
+ // Extend Ember City beyond the skyline without stretching the street textures.
+ const groundSize=i===0?390:130
+ ground=mesh(S,new T.PlaneGeometry(groundSize,groundSize),floor);ground.rotation.x=-pi/2
  if(!renderer.cpu){
   const map=document.createElement('canvas');map.width=map.height=512
   const q=map.getContext('2d')
@@ -332,7 +334,7 @@ function landscape(prop,stone,dark,glow){
    let sz=[0,128,256,0,256,64][i]
    for(let x=0;x<512;x+=sz)for(let y=0;y<512;y+=sz)q.strokeRect(x,y,sz,sz)
   }
-  const tex=new T.CanvasTexture(map);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(22,22)
+  const tex=new T.CanvasTexture(map);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.setScalar(22*groundSize/130)
   floor.map=floor.bumpMap=tex;floor.bumpScale=.028;floor.roughness=[.68,.32,.16,.95,.48,.42][i]
  }
 
@@ -441,7 +443,11 @@ function landscape(prop,stone,dark,glow){
   avenue(windowed,box,stone,dark,glow)
   const sidewalk=mat(0x3a3f4a,.05),stripe=mat(0xcdc7b5,.03),yellowLine=mat(0xe6ad3e,.04)
   for(let s of [-1,1]){
-   box(sidewalk,s*9.5,.04,0,6.8,.08,128)
+   box(sidewalk,s*9.5,.04,0,6.8,.08,140)
+   // Finish the avenue with a stop line and crossing before the outer buildings.
+   box(stripe,0,.009,s*64,11.7,.012,.2)
+   for(let j=-5;j<=5;j++)box(stripe,j,.009,s*66,.58,.012,2.25)
+   box(sidewalk,0,.04,s*69,12.2,.08,2)
    for(let j=-62;j<=62;j+=4){
     box(yellowLine,s*.18,.008,j,.09,.01,2.4)
     box(stripe,s*5.8,.009,j,.14,.012,3.99)
@@ -1515,7 +1521,7 @@ function finishArchitecture(prop,stone,dark,silver,warm,night,enamel){
    q.stroke()
   }
  })
- surf.colorSpace=T.NoColorSpace;surf.repeat.set(13,13)
+ surf.colorSpace=T.NoColorSpace;surf.repeat.setScalar(ground.geometry.parameters.width/10)
  floor.roughnessMap=surf
  const falloff=makeWorldTex(128,1,q=>{
   const g=q.createRadialGradient(64,64,0,64,64,64)
