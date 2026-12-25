@@ -10,6 +10,7 @@ function createEntrance(){
   if(typeof openingProgressAt==='function')openingProgressAt(n,label)
   else loadPct.textContent=label+' · '+Math.round(n)+'%'
  }
+ const loadingCast=new Set([0,1,2,3,4])
  async function stageCast(){
   // Decode one model at a time after Start, in order of appearance.
   for(const index of [0,1,2,3,4]){
@@ -20,6 +21,7 @@ function createEntrance(){
     if(closed){disposeObject(rig.root);return}
     stagedModels.set(index,rig)
    }catch(error){if(!closed)console.warn('Opening model unavailable',index,error)}
+   finally{loadingCast.delete(index)}
   }
  }
  let walkClock=0,pullClock=0,previousClock=null
@@ -224,7 +226,7 @@ function createEntrance(){
   if(t>duration+.83){
    releaseCurtain()
    document.body.classList.add('assembling')
-   arrivals=createArrivals(clock)
+   arrivals=createArrivals(clock,-1,loadingCast)
    arrivals.draw(clock)
    return
   }
@@ -244,7 +246,7 @@ function createEntrance(){
    if(T.ACESFilmicToneMapping){renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12}
    renderer.setClearColor(0,0)
    introOverlay.prepend(view)
-   if(saveBytes||reduced)return fallback()
+   if(reduced)return fallback()
    camera.position.z=8
    scene3.add(new T.HemisphereLight(0xfff4ef,0x451218,1.75))
    for(const [x,y,z,col,power] of [[-2.8,4.2,4,0xffe4bd,3.4],[3.6,2.8,3.2,0xdceaff,2.8],[0,3.5,-3.2,0xffb88c,4.2],[0,1.2,2.8,0xff6b4a,1.2]]){
@@ -258,9 +260,7 @@ function createEntrance(){
     targetPct=28+34*(actorsLoaded[0]+actorsLoaded[1])
    }
    track(6,0)
-   setTimeout(()=>{
-    if(!ready&&!closed){ready=true;enterBtn.disabled=false;report(shownPct,'Start available')}
-   },2200)
+   // Keep Skip available, but never start the curtain before its actors settle.
    const modelsReady=Promise.allSettled([6,7].map(async index=>{
     const rig=await loadGLB(index,controller.signal,f=>track(index,.91*f))
     if(closed||curtainReleased||pullClock>0||walkClock>0){disposeObject(rig.root);return}

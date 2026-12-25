@@ -254,3 +254,5 @@ footer .row:before{content:"";order:1;flex:1;height:1px;background:linear-gradie
 @media(pointer:fine){
  html,body,body :is(button,a,canvas,dialog,#stageTitle),body:not(.launching) #cards .seat{cursor:url("gauntlet.svg") 7 5, pointer}
 }
+
+.assembling #modelStatus{z-index:21;bottom:9%;pointer-events:none}

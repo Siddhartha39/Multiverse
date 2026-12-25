@@ -398,7 +398,12 @@ function chooseWorld(index,card){
  Promise.race([ready,new Promise(resolve=>setTimeout(resolve,180))]).then(enter)
 }
 start.onpointerdown=()=>bufferTrack(worldTracks[0])
-start.onclick=()=>chooseWorld(0)
+start.onclick=()=>{
+ if(choosingWorld||heroReturn||cardJump||i>=0)return
+ // The swing starts at the seated hero, even after scrolling the mobile carousel.
+ cards.scrollLeft=0
+ chooseWorld(0,cards.querySelector('[data-world="0"]'))
+}
 fightBtn.onclick=sceneBack.onclick=switchFight
 scenePlay.onclick=()=>sequence?.replay()
 sceneSlow.onclick=()=>{

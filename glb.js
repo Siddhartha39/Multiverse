@@ -4,25 +4,50 @@ const modelHeights=[1.86,1.96,1.91,2.36,2.07,1.85,1.94,2.04]
 
 async function loadGLB(index,signal,progress){
  const path=modelFiles[index]+'.glb'
- let res
- if(index!==4&&(index>=6||saveBytes||gfxQuality==='low'))res=await fetch('models/mobile/'+path,{signal})
- if(!res?.ok&&(index===0||index===3))res=await fetch('models/runtime/'+path,{signal})
- if(!res?.ok)res=await fetch('models/'+path,{signal})
+ // Both layouts use the same meshes. Only retry alternate files on failure.
+ const roots=index>=6?['models/mobile/','models/']:
+  index===4?['models/']:[index===0||index===3?'models/runtime/':'models/','models/mobile/']
+ for(const [attempt,root] of roots.entries()){
+  const request=new AbortController()
+  const cancel=()=>request.abort()
+  if(signal.aborted)throw new DOMException('Cancelled','AbortError')
+  signal.addEventListener('abort',cancel,{once:true})
+  let timer
+  function heartbeat(){
+   clearTimeout(timer)
+   timer=setTimeout(cancel,30000)
+  }
+  try{
+   heartbeat()
+   return await readHeroGLB(index,root+path,request.signal,progress,heartbeat)
+  }catch(error){
+   if(signal.aborted||attempt===roots.length-1)throw error
+   console.warn('Retrying model from alternate asset',path,error)
+  }finally{
+   clearTimeout(timer)
+   signal.removeEventListener('abort',cancel)
+  }
+ }
+}
+
+async function readHeroGLB(index,url,signal,progress,heartbeat){
+ const res=await fetch(url,{signal})
  if(!res.ok)throw new Error('Model download failed: '+res.status)
  const total=Number(res.headers?.get('content-length'))
  let buf
- if(progress&&total>0&&res.body?.getReader&&!res.headers.get('content-encoding')){
+ if(total>0&&res.body?.getReader&&!res.headers.get('content-encoding')){
   const reader=res.body.getReader(),bytes=new Uint8Array(total)
   let offset=0
   while(true){
    const {value,done}=await reader.read()
    if(done)break
    bytes.set(value,offset);offset+=value.length
-   progress(offset/total)
+   heartbeat();progress?.(offset/total)
   }
   if(offset!==total)throw Error('Incomplete model')
   buf=bytes.buffer
  }else buf=await res.arrayBuffer()
+ heartbeat()
  const dv=new DataView(buf)
  if(dv.getUint32(0,true)!==0x46546C67)throw new Error('Invalid GLB header')
 
@@ -68,8 +93,27 @@ async function loadGLB(index,signal,progress){
   tex.flipY=false;tex.wrapS=tex.wrapT=T.RepeatWrapping
   tex.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace
   const pending=new Promise((resolve,reject)=>{
-   image.onload=()=>{tex.needsUpdate=true;resolve()}
-   image.onerror=()=>reject(new Error('Texture decode failed: '+id))
+   const abort=()=>reject(new DOMException('Cancelled','AbortError'))
+   signal.addEventListener('abort',abort,{once:true})
+   image.onload=()=>{
+    signal.removeEventListener('abort',abort)
+    try{
+     // Bound decoded texture memory on phones without changing geometry or joints.
+     const edge=Math.max(image.width,image.height)
+     if(compactDevice&&edge>1024){
+      const canvas=document.createElement('canvas')
+      canvas.width=Math.max(1,Math.round(image.width*1024/edge))
+      canvas.height=Math.max(1,Math.round(image.height*1024/edge))
+      const ctx=canvas.getContext('2d')
+      if(ctx){ctx.drawImage(image,0,0,canvas.width,canvas.height);tex.image=canvas}
+     }
+     tex.needsUpdate=true;resolve()
+    }catch(error){reject(error)}
+   }
+   image.onerror=()=>{
+    signal.removeEventListener('abort',abort)
+    reject(new Error('Texture decode failed: '+id))
+   }
    image.src=url
   }).finally(()=>URL.revokeObjectURL(url))
   ready.push(pending);textures.set(key,tex);return tex

@@ -1,6 +1,6 @@
 // Use viewport pixels for the stage so even a scrolled card has an exact
 // landing point. The live rigs are returned to the card renderer on exit.
-function createArrivals(clock,returning=-1){
+function createArrivals(clock,returning=-1,loadingCast=null){
  const solo=returning>=0
  const stage=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,4000)
  const mix=T.MathUtils.lerp,s=T.MathUtils.smoothstep
@@ -147,10 +147,18 @@ function createArrivals(clock,returning=-1){
  }
  function draw(now){
   const dt=Math.min(.05,Math.max(0,(now-previous)*.001))
-  // Give a still-decoding GLB a short head start before using a fallback.
-  const pending=cast.find(a=>!a.rig&&age+dt>=a.start&&!stagedModels.has(a.j)&&modelFiles[a.j])
-  if(!solo&&pending&&(pending.wait||0)<1.25)pending.wait=(pending.wait||0)+dt
-  else age+=dt
+  // Let the portal keep moving while the actual rig downloads.
+  const pending=loadingCast&&cast.find(a=>age+dt>=a.start&&loadingCast.has(a.j))
+  if(pending){
+   if(!pending.message){
+    pending.message=true
+    modelStatus.textContent='Loading '+roster[pending.j]+'…'
+    modelStatus.hidden=false
+   }
+  }else{
+   if(loadingCast)modelStatus.hidden=true
+   age+=dt
+  }
   previous=now
   if(w!==width||h!==height){
    width=w;height=h
@@ -192,6 +200,7 @@ function createArrivals(clock,returning=-1){
   return age>end
  }
  function dispose(){
+  if(loadingCast)modelStatus.hidden=true
   for(const {rig} of cast){
    if(!rig)continue
    rig.root.removeFromParent()
