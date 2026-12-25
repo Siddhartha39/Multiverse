@@ -268,10 +268,15 @@ function advanceWindow(world,d){
 // Rotate the viewer into exit coordinates without scaling their eye height.
 // The exit is one chase-camera length behind the destination spawn point.
 function exitDepth(index){
- return (index===3?4.9:index===4?4.5:3.15)+(w<h?.38:0)
+ return (index===3?4.9:index===4?4.5:3.15)+(w<h?1.15:0)
 }
 function renderWindow(gate,d){
  const range=C.position.distanceTo(gate.root.position)
+ if(!crossing&&gfxQuality==='low'&&range>17&&!gate.remote){
+  gate.disc.visible=false
+  return
+ }
+ if(!crossing&&gfxQuality==='low'&&gate.buffer&&range>7&&time-gate.lastRender<1/18)return
  // Defer construction of the *next* distant gate until the handoff is over.
  if(!gate.remote&&!crossing&&range>14&&typeof requestIdleCallback==='function'){
   gate.disc.visible=false
@@ -312,7 +317,7 @@ function renderWindow(gate,d){
    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
   }
  }
- const quality=crossing||range<6?1:range<11?.72:range<19?.42:.22
+ const quality=(crossing||range<6?1:range<11?.72:range<19?.42:.22)*(gfxQuality==='low'&&!crossing?.74:1)
  const width=Math.max(1,Math.round(w*ratio*quality)),height=Math.max(1,Math.round(h*ratio*quality))
  if(!gate.buffer){
   const hdr=renderer.extensions?.has('EXT_color_buffer_float')
@@ -344,6 +349,7 @@ function renderWindows(d){
   if(!frustum.intersectsSphere(new T.Sphere(gate.root.position,gate.radius)))continue
   renderWindow(gate,d)
  }
+ S.userData.reflectFloor?.()
 }
 
 function enterGate(gate){

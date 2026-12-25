@@ -2,7 +2,7 @@
 let suit,skill
 const skillNames=['Web snatch','Unibeam','Gravity well','Heavy punch','Tempest','Soul drain']
 function buildAbilities(){
- suit={reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,alt:0,landing:false,bank:0,power:0,pace:0,look:null,boom:null,down:false,up:false}
+ suit={jumping:false,landed:Infinity,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,alt:0,landing:false,bank:0,power:0,pace:0,look:null,boom:null,down:false,up:false}
  skill={age:2,cool:0,focus:null,hits:new Set(),side:1}
 }
 function showAbilityControls(){
@@ -40,6 +40,8 @@ function updateSkill(d,p){
   for(const core of cores)if(core.position.distanceTo(at)<3.25)skill.hits.add(core)
  }
  if(t>1.25||!skill.focus)return
+ const arrival=i===0?skill.hit:[0,.52,.74,.22,.44,.63][i]
+ if(t>=arrival&&t-d<arrival&&(i!==3||p.distanceTo(skill.focus.position)<3.25))revealTarget(skill.focus)
  const goal=skill.focus.position
  for(const core of cores){
   if(!core.visible)continue
@@ -86,7 +88,7 @@ function flightMotion(d,p,input){
  p.addScaledVector(velocity,d);p.y+=vy*d
  resolveBuildings(p,input,d,start,false)
  if(suit.landing&&p.y<=rooftop+.12){
-  p.y=rooftop;vy=0;active=0;suit.landing=false;impact=.45
+  p.y=rooftop;vy=0;active=0;suit.landing=false;impact=.45;suit.landed=0
   liftDown.hidden=true;jump.textContent='Jump'
  }else if(p.y<=rooftop+.05)suit.alt=Math.max(suit.alt,rooftop+.55)
  const cross=velocity.x*Math.cos(yaw)+velocity.z*Math.sin(yaw)
@@ -156,7 +158,8 @@ function createJets(){
  const down=V(0,-1,0)
  return function(p,flash){
   material.uniforms.clock.value=time
-  const throttle=suit.power*(.68+.62*suit.pace+.32*T.MathUtils.clamp(vy/10,-1,1))
+  const boost=suit.jumping?.34+.5*T.MathUtils.smoothstep(Math.abs(vy),1,8):.45*(1-T.MathUtils.smoothstep(suit.landed,0,.17))
+  const throttle=Math.max(boost,suit.power)*(.68+.62*suit.pace+.32*T.MathUtils.clamp(vy/10,-1,1))
   light.position.copy(p).y+=.38;light.intensity=throttle*4
   for(let j=0;j<4;j++){
    const palm=j>=2,right=j%2===1,k=right?'r':'l',o=plumes[j]
@@ -180,7 +183,7 @@ function energyEffects(p,ray,flash,arc,hand){
  const t=skill.age,goal=skill.focus?.position.clone().add(V(0,1.55,0))
  if(i===4){
   // Branches have a short stable lifetime, with endpoints attached to the rig.
-  const surge=active||mjolnirThrow||t<1.15
+  const surge=suit.throne?.seated>.25||active||mjolnirThrow||t<1.15||(!suit.reduced&&(suit.jumping||suit.landed<.26))
   const seq=Math.floor(time*(suit.reduced?3:surge?16:9))
   const joint=(key,x,y)=>jointPosition(key,()=>avatar.localToWorld(V(x,y,0)))
   for(const side of ['l','r']){
@@ -189,6 +192,13 @@ function energyEffects(p,ray,flash,arc,hand){
    const wrist=joint(side+'Hand',s*.45,.93)
    const foot=joint(side+'Foot',s*.18,.15)
    const hip=joint(side+'Hip',s*.17,.97)
+   const charge=suit.throne?.seated||0
+   if(charge>.35&&!suit.reduced){
+    const origin=V(-s*1.15,2.13,-12.91)
+    arc(origin,wrist,9,.21*charge)
+    flash(side==='l'?0:1,origin,.45*charge)
+    if(Math.sin(time*4.7+s*2)>.35)arc(shoulder,V(-s*1.07,4.15,-14.32),14,.35*charge)
+   }
    for(let n=0;n<(surge?4:3);n++){
     const a=[shoulder,hip,shoulder,wrist][n],b=[wrist,foot,hip,foot][n]
     const seed=seq*91+n*13+s*5
@@ -201,6 +211,10 @@ function energyEffects(p,ray,flash,arc,hand){
      if(j===4||j===7)ray(at,at.clone().add(V(.18*Math.sin(k),-.13,.11*Math.cos(k))),.005)
      prev=at
     }
+   }
+   if(charge>.3){
+    flash(side==='l'?2:3,wrist,.57)
+    continue
    }
    // A surface arc over the cape remains visible from the chase view.
    const origin=avatar.localToWorld(V(s*.38,1.68,.21))

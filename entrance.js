@@ -6,6 +6,8 @@ function createEntrance(){
  const controller=new AbortController(),actors=[],panels=[]
  let started=null,enteredAt=null,closed=false,ready=false,lastDraw=-1,width=0,height=0,half=3,scale=1
  let targetPct=0,shownPct=0
+ let walkClock=0,pullClock=0,previousClock=null
+ const approachTime=2.05
  const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
  const skip=document.getElementById('skipIntro')
  const clicks=[enterBtn,document.getElementById('stageTitle')]
@@ -141,19 +143,20 @@ function createEntrance(){
   rotateToward(start,joint,hinge);rotateToward(joint,tip,goal)
  }
  function animateActor({actor,rig,side,shadow},t,clock){
-  const stepLength=side<0?.35:.38
+  const stepLength=side<0?.345:.39
   const walkDist=4*stepLength*scale
-  const walkProg=started!==null||reduced?1:enteredAt===null?0:Math.min(1,(clock-enteredAt)/1650)
-  const walkingIn=walkProg<1
+  const walkProg=reduced?1:T.MathUtils.clamp((walkClock-(side>0?.09:0))/(approachTime-.11),0,1)
   const approach=(1-ease(walkProg))*walkDist
   const force=ease(t/.38),edge=pin(gripHeight(side,true),t,side)
   const posEdge=edge+approach
-  const phase=walkingIn?(walkDist-approach)/(scale*stepLength):edge/(scale*stepLength)
-  const stride=Math.sin(phase*pi),breath=Math.sin(clock*.002+side)
+  // Use the same stage coordinates for foot plants on the approach and retreat.
+  const phase=posEdge/(scale*stepLength)
+  const stride=Math.sin(phase*pi),breath=Math.sin(clock*.00187+side)
+  const sway=Math.sin((phase+.12)*pi)*Math.min(1,Math.abs(phase)*3)
   const stance=.465-(side>0?.033:.012)*force
   actor.scale.setScalar(scale)
-  actor.position.set(side*(posEdge+scale*stance),floor+scale*(-.055-.052*force+.022*stride*stride+.005*breath),.74)
-  actor.rotation.y=pi-side*(1.08+.28*force)
+  actor.position.set(side*(posEdge+scale*stance),floor+scale*(-.063-.046*force+.028*stride*stride+.005*breath),.74+.027*scale*sway)
+  actor.rotation.y=pi-side*(1.23+.14*force-.083*sway)
   shadow.position.set(actor.position.x,floor,.38)
   shadow.scale.set(1.45*scale,.17*scale,1)
   rig.stagePose(side,stride,force,breath)
@@ -166,21 +169,25 @@ function createEntrance(){
    const step=2*Math.floor(cycle/2)-(near?0:1)+2*ease(local)-.5
    const lift=local<1?Math.sin(pi*local)**2:0
    const foot=b[letter+'Foot'],flat=foot.getWorldQuaternion(new T.Quaternion())
-   const footX=walkingIn?side*(walkDist+scale*(.5-step*stepLength)):side*scale*(.5+step*stepLength)
+   const footX=side*scale*(.48+step*stepLength)
    const ankle=V(footX,floor+scale*((side>0?.114:.12)+.075*lift),.74+sign*.15*scale)
    reach(b[letter+'Hip'],b[letter+'Knee'],foot,ankle,V(-side,0,.28*sign))
    foot.quaternion.copy(foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(flat))
    const wrist=b[letter+'Hand'],y=gripHeight(side,near),z=.74+sign*.195*scale
-   const gripBlend=started!==null||reduced?1:T.MathUtils.smoothstep(walkProg,.62,1)
-   const swingX=(1-gripBlend)*stride*.28*scale*sign
+   const gripBlend=T.MathUtils.smoothstep(walkProg,near?.57:.64,.99)
+   const swingX=(1-gripBlend)*stride*.23*scale*sign
    const swingY=floor+scale*.92
    const reachY=swingY+(y-swingY)*gripBlend
-   const reachX=side*(posEdge+scale*((side>0?.097:.133)+(1-gripBlend)*.22)+swingX)
+   const reachX=side*(posEdge+scale*((side>0?.097:.133)+(1-gripBlend)*.305)+swingX)
    const reachZ=z+(.042*gripBlend-.06*(1-gripBlend))*scale
    reach(b[letter+'Arm'],b[letter+'Elbow'],wrist,V(reachX,reachY,reachZ),V(side*.24,-1,sign*.48))
    // Align the knuckles with the cloth as the hand grips the curtain.
    const knuckle=b[letter+'Knuckles']||wrist.children.find(o=>o.name.includes('Middle1'))
-   if(knuckle&&gripBlend>.2)rotateToward(wrist,knuckle,V(side*(posEdge+.023*scale),reachY+.016*scale,reachZ-.012*scale))
+   if(knuckle&&gripBlend>0){
+    const neutral=wrist.quaternion.clone()
+    rotateToward(wrist,knuckle,V(side*(posEdge+.023*scale),reachY+.016*scale,reachZ-.012*scale))
+    wrist.quaternion.slerp(neutral,1-gripBlend)
+   }
   }
  }
  function draw(clock){
@@ -194,18 +201,24 @@ function createEntrance(){
    return
   }
   if(!panels.length)return
+  const elapsed=previousClock===null?0:T.MathUtils.clamp((clock-previousClock)/1000,0,.05)
+  previousClock=clock
+  if(started!==null&&enteredAt===null&&clock-started<1500)return
+  if(enteredAt===null&&started!==null&&actors.length)enteredAt=clock
+  if(enteredAt!==null&&walkClock<approachTime)walkClock=Math.min(approachTime,walkClock+elapsed)
+  else if(started!==null)pullClock+=elapsed
   const resized=w!==width||h!==height
-  const walkingIn=enteredAt!==null&&started===null&&clock-enteredAt<1750
+  const walkingIn=enteredAt!==null&&walkClock<approachTime
   if(!resized&&started===null&&!walkingIn&&lastDraw>=0&&(reduced||clock-lastDraw<60))return
   lastDraw=clock
   if(resized){
    width=w;height=h;half=2.1*w/h;scale=Math.min(1.09,half/1.19)
    duration=Math.max(2.1,Math.min(4.8,(half+.18)/(1.17*scale)))
    camera.left=-half;camera.right=half;camera.updateProjectionMatrix()
-   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt(1450000/(w*h))))
+   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt((compactDevice?440000:1450000)/(w*h))))
    renderer.setSize(w,h,false)
   }
-  const t=started===null?0:Math.max(0,(clock-started)/1000)
+  const t=pullClock
   if(t>duration+.83){
    releaseCurtain()
    document.body.classList.add('assembling')
@@ -215,7 +228,10 @@ function createEntrance(){
   }
   if(resized||started!==null)for(const panel of panels)drape(panel,t)
   if(started!==null)introOverlay.style.setProperty('--split',pin(1.28,t)/half*50+'vw')
-  for(const actor of actors)animateActor(actor,t,clock)
+  for(const actor of actors){
+   actor.actor.visible=actor.shadow.visible=enteredAt!==null
+   if(actor.actor.visible)animateActor(actor,t,clock)
+  }
   renderer.render(scene3,camera)
  }
  async function prepare(){
@@ -226,6 +242,7 @@ function createEntrance(){
    if(T.ACESFilmicToneMapping){renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12}
    renderer.setClearColor(0,0)
    introOverlay.prepend(view)
+   if(saveBytes||reduced)return fallback()
    camera.position.z=8
    scene3.add(new T.HemisphereLight(0xfff4ef,0x451218,1.75))
    for(const [x,y,z,col,power] of [[-2.8,4.2,4,0xffe4bd,3.4],[3.6,2.8,3.2,0xdceaff,2.8],[0,3.5,-3.2,0xffb88c,4.2],[0,1.2,2.8,0xff6b4a,1.2]]){
@@ -239,10 +256,14 @@ function createEntrance(){
     loadedCount++
     targetPct=Math.min(96,15+Math.round(loadedCount/3*81))
    }
-   const musicReady=typeof preloadMusic==='function'?preloadMusic(introTrack).then(bump):Promise.resolve().then(bump)
+   // Never hold the start button for an audio download or a slow actor.
+   bump()
+   setTimeout(()=>{
+    if(!ready&&!closed){ready=true;enterBtn.disabled=false;loadPct.textContent='Ready · models streaming'}
+   },2200)
    const modelsReady=Promise.allSettled([6,7].map(async index=>{
     const rig=await loadGLB(index,controller.signal)
-    if(closed){disposeObject(rig.root);return}
+    if(closed||curtainReleased||pullClock>0||walkClock>0){disposeObject(rig.root);return}
     const actor=group(scene3)
     actor.add(rig.root)
     const shadow=mesh(scene3,new T.PlaneGeometry(1,1),new T.ShaderMaterial({
@@ -255,16 +276,17 @@ function createEntrance(){
     lastDraw=-1
    }))
    const results=await modelsReady
-   await musicReady
-   if(closed)return
+   if(closed||curtainReleased||pullClock>.01)return
    if(results.some(r=>r.status==='rejected'))console.warn('One opening model could not be loaded')
    // Pre-compile curtain & actor shaders so opening has zero frame-1 stutter
+   for(const {actor} of actors)actor.visible=true
    if(renderer.compile)renderer.compile(scene3,camera)
    targetPct=100;shownPct=100
-   ready=true;enteredAt=performance.now();enterBtn.disabled=false;loadPct.textContent='Ready · 100%'
+   ready=true;enteredAt=performance.now();enterBtn.disabled=started!==null;loadPct.textContent='Ready · 100%'
    // Decode the playable cast during the curtain sequence. A slow mesh
    // can use the procedural skeleton without delaying the procession.
-   if(!reduced)for(const index of [0,1,2,3,4]){
+   if(!compactDevice&&!reduced)for(const index of [1,4,2,0,3]){
+    await new Promise(resolve=>requestAnimationFrame(resolve))
     if(closed)return
     try{
      const rig=await loadGLB(index,controller.signal)

@@ -54,7 +54,7 @@ function launchAngles(j,phase,t,turn){
 function jumpFromCard(index,button){
  if(cardJump||heroReturn||i>=0)return
  if(!renderer||renderer.cpu||matchMedia('(prefers-reduced-motion: reduce)').matches)return fly(index)
- const seat=button.querySelector('.seat'),phase=2*pi*(seat.last||0)/40+1.22*index
+ const seat=button.querySelector('.seat'),phase=2*pi*(seat.last||0)/(compactDevice?20:40)+1.22*index
  fly(index,false,true)
  document.body.className='launching'
  scene.style.backgroundImage=''

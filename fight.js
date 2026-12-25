@@ -14,7 +14,7 @@ function switchFight(){
   if(!saved)return
   avatar.position.copy(saved.position);score=saved.score;yaw=saved.yaw;pitch=saved.pitch;dir=saved.dir
   cores.forEach((o,k)=>{o.visible=saved.cores[k].visible;o.position.copy(saved.cores[k].p)})
-  document.getElementById('progress').textContent=score+' / 3'
+  refreshProgress()
   checkpoint=null
  }
 }

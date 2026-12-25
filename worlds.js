@@ -46,7 +46,7 @@ function buildSky(){
    S.add(new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(starPos,3)),new T.PointsMaterial({color:0xffffff,size:.45,fog:false})))
   }
  }
- const fogCol=useNight?[0x131b2c,0x10273b,0x27153e,0x335344,0x4c3c2d,0x191221][i]:[0x8f746d,0x4a738f,0x7e5ab0,0x89b49a,0xe6c38d,0x523c54][i]
+ const fogCol=useNight?[0x131b2c,0x10273b,0x1e1b32,0x335344,0x4c3c2d,0x191221][i]:[0x8f746d,0x4a738f,0x7e5ab0,0x89b49a,0xe6c38d,0x523c54][i]
  S.fog=new T.FogExp2(fogCol,[.014,.019,.019,.024,.016,.026][i])
  return useNight
 }
@@ -133,16 +133,13 @@ function buildPedestrian(x,z,dirZ,coatHex){
  return {mesh:ped,limbs,dir:dirZ,speed:1.5+rand()*.7,phase:rand()*6}
 }
 
-function addStation(x,y,z,title,subtitle,bodyHtml,glow){
- stations.push({x,y,z,title,subtitle,bodyHtml})
-}
-
 function buildPortalGate(x,z,nextWorldIdx){
- portalGate=makePortal(x,z,0,nextWorldIdx,2.21,false)
+ portalGate=makePortal(x,z,i===4?pi:0,nextWorldIdx,2.21,false)
 }
 
 function makeWorldTex(size,rep,draw){
  if(renderer.cpu)return null
+ if(gfxQuality==="low")size=Math.min(size,256)
  const c=document.createElement('canvas');c.width=c.height=size
  draw(c.getContext('2d'),size)
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);return t
@@ -159,7 +156,7 @@ function landscape(prop,stone,dark,glow){
  S.userData.night=useNight
  const skyLight=S.children.find(o=>o.isHemisphereLight)
  skyLight.color.set(useNight?0xb1c9f3:0xe6f3ff)
- skyLight.groundColor.set([0x735345,0x526276,0x76557e,0x596445,0x987342,0x51425b][i])
+ skyLight.groundColor.set([0x735345,0x526276,0x684338,0x596445,0x987342,0x51425b][i])
  skyLight.intensity=useNight?.78:1.13
  keyLight.color.set(useNight?0xd2e0ff:0xffe8ca)
  keyLight.intensity=useNight?1.52:2.25
@@ -246,7 +243,7 @@ function landscape(prop,stone,dark,glow){
  const rim=new T.DirectionalLight([0x97b9ed,0x81caff,0xb994ff,0x9cc9a1,0xffdb9e,0x93a9ea][i],useNight?1.62:1.08)
  rim.position.set(-10,12,-14);S.add(rim)
 
- const floorColors=[0x22262e,0x2b3440,0x3c2e5c,0x3d4d2f,0xcab08b,0x2a2233]
+ const floorColors=[0x22262e,0x2b3440,0x292632,0x3d4d2f,0xcab08b,0x2a2233]
  const floor=mat(floorColors[i],i===2?.62:i===1?.4:.1)
  ground=mesh(S,new T.PlaneGeometry(130,130),floor);ground.rotation.x=-pi/2
  if(!renderer.cpu){
@@ -266,7 +263,20 @@ function landscape(prop,stone,dark,glow){
     q.strokeRect(x,y,128,128)
     for(let k=0;k<8;k++)q.fillRect(x+12+k*12,y+7,7,3)
    }
-  }else if(i===2||i===4||i===5){
+  }else if(i===2){
+   for(let x=0;x<512;x+=128)for(let y=0;y<512;y+=128){
+    q.fillStyle=(x+y)%256?'#30283d34':'#dbb99318'
+    q.fillRect(x,y,128,128);q.strokeRect(x,y,128,128)
+    q.strokeStyle='#dfb77d74';q.strokeRect(x+5,y+5,118,118)
+    q.strokeStyle='#19132cbd'
+   }
+   for(let k=0;k<22;k++){
+    let x=rand()*512,y=rand()*512
+    q.strokeStyle='#eaddd421';q.lineWidth=.9;q.beginPath();q.moveTo(x,y)
+    for(let j=0;j<24;j++){x+=rand()*10;y+=rand()*12-4;q.lineTo(x,y)}
+    q.stroke()
+   }
+  }else if(i===4||i===5){
    let sz=[0,128,256,0,256,64][i]
    for(let x=0;x<512;x+=sz)for(let y=0;y<512;y+=sz)q.strokeRect(x,y,sz,sz)
   }
@@ -314,7 +324,7 @@ function landscape(prop,stone,dark,glow){
  // Bake distant offices into one repeated facade to keep skyline
  // detail without giving every window its own mesh or point light.
  const skyline=[]
- if(i===0&&!renderer.cpu){
+ if((i===0||i===2)&&!renderer.cpu){
   for(let variant=0;variant<3;variant++){
    const facade=makeWorldTex(256,1,(q,n)=>{
     q.fillStyle=['#1b2838','#292637','#132232'][variant];q.fillRect(0,0,n,n)
@@ -334,7 +344,7 @@ function landscape(prop,stone,dark,glow){
   }
  }
  // Outer horizon ring per world
- for(let n=0;n<72;n++){
+ for(let n=0;n<(gfxQuality==="low"?36:72);n++){
   let a=n*2.4,r=44+rand()*34,x=r*Math.sin(a),z=r*Math.cos(a),h=6+rand()*26
   if(i===0){
    if(Math.abs(x)<36&&Math.abs(z)<69)z=Math.sign(z)*74
@@ -350,7 +360,7 @@ function landscape(prop,stone,dark,glow){
    pillar(dark,x,h/2,z,6,h);pillar(silver,x,h,z,6.5,1);pillar(glow,x,h-1,z,6.3,.3)
    box(stone,x,h*.6,z,13,.8,3,a)
   }
-  if(i===2)prop(1,n%7?stone:glow,x,h*.65,z,5,h,5,a,a)
+  if(i===2)box(skyline[n%3]||stone,x,h*.55,z,8,h*1.5,8,a)
   if(i===5){
    pillar(bark,x,h*.44,z,1.6,h)
    for(let k=0;k<7;k++){
@@ -362,7 +372,7 @@ function landscape(prop,stone,dark,glow){
  }
 
  // Dimensional Multiverse Portal at north edge of each world
- buildPortalGate(0,-29,(i+1)%6)
+ buildPortalGate(0,i===4?24:-29,(i+1)%6)
 
  if(i===0){
   // WORLD 0: SPIDER-MAN — EMBER CITY (About Me)
@@ -402,20 +412,10 @@ function landscape(prop,stone,dark,glow){
    pedestrians.push(buildPedestrian(side*(6.5+rand()*1.4),-24+k*7,k<4?1:-1,[0x0d9488,0xe2e8f0,0xbe123c,0x4338ca][k%4]))
   }
   // Rooftop Bio Destination on East Tower
-  addStation(13,8.32,0,'About Me · Siddhartha Singh','Ember City Rooftop','<h2>Siddhartha Singh</h2><p>Prefinal-year Computer Science student at PSIT Kanpur (graduating 2028). I build interactive web applications, 3D experiences, and AI-powered security tools that help people spot online threats.</p><a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/">GitHub ↗</a>',glow)
  }else if(i===1){
   // WORLD 1: IRON MAN — ARC FORGE (Projects · Stark Aerospace & R&D Bay)
   const screenMat=new T.MeshStandardMaterial({color:0x0c2438,emissive:0x1e6091,emissiveIntensity:.7,metalness:.85,roughness:.12})
   const ledGreen=lit(0x22c55e),ledCyan=lit(0x38bdf8)
-  function buildTechTerminal(x,z,title,subtitle,bodyHtml){
-   const k=group(S,x,0,z)
-   k.lookAt(0,0,z>0?z-4:z+4)
-   block(k,dark,0,.55,0,.78,1.1,.46)
-   block(k,silver,0,1.12,.04,.84,.08,.56).rotation.x=-.35
-   block(k,screenMat,0,1.18,.05,.74,.42,.04).rotation.x=-.35
-   block(k,ledCyan,0,1.4,.12,.74,.02,.03)
-   addStation(x,0,z,title,subtitle,bodyHtml,glow)
-  }
   for(let k=-2;k<=2;k++){
    let z=k*14
    for(let s of [-1,1]){
@@ -439,7 +439,7 @@ function landscape(prop,stone,dark,glow){
   // Beyond the flight corridor, illuminated office towers and roof equipment.
   const glass=mat(useNight?0x15263e:0x62849d,.58),blue=lit(useNight?0x78b8dd:0x9bb4bd)
   const beacon=lit(0xff5235)
-  for(let k=0;k<32;k++){
+  for(let k=0;k<32;k+=gfxQuality==="low"?2:1){
    const a=k*pi/16,r=40+rand()*6,x=Math.sin(a)*r,z=Math.cos(a)*r
    const h=13+rand()*29
    box(glass,x,h/2,z,6.8,h,6,a)
@@ -453,9 +453,6 @@ function landscape(prop,stone,dark,glow){
     }
    }
   }
-  // Abandoned damaged vehicles
-  buildRealCar(-5,-10,1,0x475569,true)
-  buildRealCar(5,12,-1,0x7f1d1d,true)
   for(let k=-3;k<=3;k++){
    let z=k*10
    for(let s of [-1,1]){
@@ -481,43 +478,185 @@ function landscape(prop,stone,dark,glow){
    ball(drone,silver,0,0,0,.45,.25,.45);mesh(drone,new T.TorusGeometry(.65,.05,6,18),glow).rotation.x=pi/2
    envAnim.push({o:drone,type:'drone',baseY:drone.position.y,phase:k*1.5})
   }
-  // 4 Stark Hologram Project Terminals (Resume Projects)
-  buildTechTerminal(-5.5,-8,'CyberGuard AI','Python · React · FastAPI · Scikit-learn · NLP · RAG',
-   '<h2>CyberGuard AI</h2><p><b>Stack:</b> Python, React, FastAPI, Scikit-learn, NLP, RAG</p><ul><li>Built a phishing detector combining URL analysis, ensemble learning, DNS/TLS data, and 64-bit perceptual hashing to flag malicious URLs and brand impersonation.</li><li>Built a SOC copilot using RAG over DNS, TLS, and DOM data to explain threats and suggest fixes.</li><li>Developed a Chrome extension for real-time URL scans and an Android security app, plus Have I Been Pwned & Shannon entropy password checks.</li></ul><a target="_blank" rel="noopener" href="https://cyberguard-aii.vercel.app/">Live Demo ↗</a> <a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/Cyberguard-AI">GitHub ↗</a>')
-  buildTechTerminal(5.5,-8,'SafePath','React · Node.js · Express.js · MongoDB · WebSockets · GPS',
-   '<h2>SafePath</h2><p><b>Stack:</b> React, Node.js, Express.js, MongoDB, WebSockets, GPS</p><ul><li>Built a road safety app letting users report accidents and hazards in real time using GPS and WebSockets.</li><li>Optimized MongoDB queries and reporting workflows to deliver hazard alerts faster.</li></ul><a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/Safepath">GitHub ↗</a>')
-  buildTechTerminal(-5.5,8,'CampusKart','React · Node.js · MongoDB · WebSockets',
-   '<h2>CampusKart</h2><p><b>Stack:</b> React, Node.js, MongoDB, WebSockets</p><ul><li>Built a campus marketplace with image posts, real-time chat, comments, and sharing.</li><li>Created live feeds for internships, placements, campus events, and hackathons using WebSockets.</li></ul><a target="_blank" rel="noopener" href="https://www.campuskart.shop/">Live Demo ↗</a> <a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/campuskart_93">GitHub ↗</a>')
-  buildTechTerminal(5.5,8,'SwasthFarm','HTML · CSS · JavaScript · Firebase · AI Chatbot',
-   '<h2>SwasthFarm</h2><p><b>Stack:</b> HTML, CSS, JavaScript, Firebase, AI chatbot</p><ul><li>Designed a poultry management app to monitor over 10,000 birds and send weather alerts.</li><li>Integrated an AI chatbot to answer farmers’ questions about biosecurity.</li></ul><a target="_blank" rel="noopener" href="https://swasthfarm.netlify.app/">Live Demo ↗</a> <a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/SwasthFarm">GitHub ↗</a>')
  }else if(i===2){
   // WORLD 2: DOCTOR STRANGE — MIRROR RIFT (Skills · Mirror Dimension)
-  for(let k of [-14,14])for(let s of [-1,1]){
-   towers.push({x:s*14,z:k,height:5,w:5,depth:5})
-   box(stone,s*14,2.5,k,5,5,5)
-   let pad=mesh(S,new T.RingGeometry(1,1.3,24),glow,s*14,5.05,k);pad.rotation.x=-pi/2
+  // An open gallery around the skill seals, with a clear processional aisle.
+  const brass=mat(0xc18a4d,.62),walnut=mat(0x532f27,.12),flame=lit(0xffdc96)
+  const slate=mat(0x262033,.23)
+  const masonry=makeWorldTex(512,1,(q,n)=>{
+   q.fillStyle='#423746';q.fillRect(0,0,n,n)
+   for(let row=0;row<24;row++)for(let col=-1;col<8;col++){
+    q.fillStyle='hsl('+(12+rand()*12)+',18%,'+(33+rand()*13)+'%)'
+    q.fillRect((col+row%2*.5)*n/8,row*n/24,n/8-1,n/24-1)
+   }
+  })
+  const brick=new T.MeshStandardMaterial({map:masonry,bumpMap:masonry,bumpScale:.025,roughness:.86})
+  for(const side of [-1,1]){
+   // Recessed windows, stepped lintels, bronze mullions and stone pilasters.
+   for(let bay=-3;bay<=3;bay++){
+    const z=bay*5.6,x=side*18
+    box(brick,x,5.6,z,1.1,11.2,5.6)
+    for(let floor=0;floor<2;floor++){
+     const y=2.58+floor*5.28
+     box(walnut,x-side*.62,y,z,.24,4.45,3.95)
+     box(slate,x-side*.76,y,z,.15,4.13,3.68)
+     for(let j=-2;j<=2;j++){
+      box(brass,x-side*.87,y,z+j*.72,.09,4.02,.056)
+      for(let k=-2;k<=2;k++){
+       const litPane=rand()<.29
+       box(litPane?warm:unlitGlass,x-side*.84,y+k*.78,z+j*.72+.28,.045,.69,.51)
+      }
+     }
+     for(const h of [-2.26,2.26])box(stone,x-side*.85,y+h,z,.74,.25,4.38)
+    }
+    for(const y of [.35,5.22,10.84,11.25])box(slate,x-side*.56,y,z,1.27,.32,5.62)
+   }
+   for(let k=-3;k<=3;k++){
+    const x=side*11.6,z=k*5.6
+    pillar(stone,x,3.97,z,.74,7.94)
+    for(const y of [.22,.56,6.71,7.4,7.94]){
+     pillar(slate,x,y,z,1.13,.32);pillar(brass,x,y+.18,z,1.16,.052)
+    }
+    box(slate,x,8.36,z,1.32,.6,5.65)
+    box(brass,x,8.1,z,1.39,.095,5.66)
+    if(k<3)for(let j=0;j<18;j++){
+     const a=pi*(j+.5)/18
+     prop(0,j===8||j===9?brass:stone,x,4.88+2.8*Math.sin(a),z+2.8+2.8*Math.cos(a),.51,.57,.72,pi/2,-a)
+    }
+    obstacles.push([x,z,.56,8])
+   }
+   // Paired floor lanterns guide the view to the portal.
+   for(let k=0;k<7;k++){
+    const x=side*(k%2?2.75:3.1),z=-13.4-k*2.19
+    pillar(brass,x,.33,z,.26,.66)
+    pillar(flame,x,.83,z,.23,.38)
+    for(const y of [.12,.63,1.04])pillar(slate,x,y,z,.4,.09)
+    prop(4,brass,x,1.18,z,.45,.26,.45)
+   }
+   for(const x of [2.22,2.32])box(brass,side*x,.019,-17,.045,.023,23)
   }
-  // Floating rotated Mirror Dimension buildings
-  for(let n=0;n<44;n++){
-   let a=n*2.4,r=9+n%7*4
-   prop(n%3?1:0,n%8?stone:glow,r*Math.sin(a),5+n%7,r*Math.cos(a),1.8,2.5+n%4,1.8,a,.38)
+  // A single relief texture covers the recessed book spines. Shelves,
+  // rails and mouldings stay three-dimensional at grazing angles.
+  const bindings=makeWorldTex(1024,1,(q,n)=>{
+   q.scale(n/1024,n/1024)
+   q.fillStyle='#110c11';q.fillRect(0,0,1024,1024)
+   const dyes=['#522526','#3a4540','#80523a','#69342b','#433534','#263139','#77422b','#422431']
+   for(let row=1;row<=8;row++){
+    let x=0
+    while(x<1024){
+     const bw=14+Math.floor(rand()*25),bh=76+rand()*42,y=row*128-bh-4
+     const shade=q.createLinearGradient(x,0,x+bw,0)
+     shade.addColorStop(0,'#100c11');shade.addColorStop(.19,dyes[Math.floor(rand()*8)])
+     shade.addColorStop(.35,'#87664c');shade.addColorStop(.94,'#211614')
+     q.fillStyle=shade;q.fillRect(x,y,bw,bh)
+     q.fillStyle=rand()<.64?'#dba869ab':'#1d1718bc'
+     for(const off of [6,11,28,bh-14,bh-9])q.fillRect(x+2,y+off,bw-4,1.8)
+     if(rand()<.6)q.fillRect(x+4,y+17,bw-8,6)
+     x+=bw+1
+    }
+   }
+  })
+  const books=new T.MeshStandardMaterial({map:bindings,bumpMap:bindings,bumpScale:.018,roughness:.76})
+  const emberMap=makeWorldTex(128,1,(q,n)=>{
+   const g=q.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2)
+   g.addColorStop(0,'#fff4cb');g.addColorStop(.13,'#ffc063aa')
+   g.addColorStop(.44,'#ff731936');g.addColorStop(1,'#ff500000')
+   q.fillStyle=g;q.fillRect(0,0,n,n)
+  })
+  const bloom=new T.MeshBasicMaterial({map:emberMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:useNight?.85:.45})
+  function shelves(x,z,yaw){
+   const slab=(m,dx,y,d,w,h,t)=>box(m,x+dx*Math.cos(yaw)+d*Math.sin(yaw),y,z-dx*Math.sin(yaw)+d*Math.cos(yaw),w,h,t,yaw)
+   slab(walnut,0,2.58,0,3.19,5.16,.66)
+   slab(books,0,2.56,.34,2.91,4.48,.12)
+   for(let j=0;j<=8;j++){
+    slab(walnut,0,.32+j*.56,.42,3.13,.068,.32)
+    slab(brass,0,.31+j*.56,.59,3.08,.015,.02)
+   }
+   for(const dx of [-1.51,1.51])slab(walnut,dx,2.56,.4,.17,4.98,.38)
+   for(const y of [.15,5])slab(slate,0,y,.36,3.27,.3,.57)
   }
-  for(let j=0;j<3;j++){
-   let a=j*pi*2/3
-   for(let k=0;k<3;k++){
-    let ring=mesh(S,new T.TorusGeometry(4+k,.055,6,60),k===1?glow:silver,Math.sin(a)*26,4,-Math.cos(a)*26)
-    ring.rotation.y=-a;envAnim.push({o:ring,type:'ring',speed:(k%2?1:-1)*(.45+k*.22)})
+  for(const side of [-1,1]){
+   for(const x of [5.74,8.9])shelves(side*x,-17.96,0)
+   towers.push({x:side*7.35,z:-18.6,w:8.62,depth:2.76,height:13.2})
+   towers.push({x:side*17.5,z:0,w:2.26,depth:39.2,height:11.5})
+   for(let j=-2;j<=2;j++){
+    shelves(side*16.48,j*5.6,-side*pi/2)
+    const x=side*10.98,z=j*5.6
+    // Wall-mounted torch cages and soft pools of light on the flagstones.
+    pillar(brass,x,2.7,z,.22,1.17);pillar(flame,x,2.9,z,.25,.62)
+    for(const h of [2.55,3.26])pillar(slate,x,h,z,.44,.12)
+    if(!renderer.cpu){
+     box(bloom,x-side*.22,2.91,z,1.99,2.55,.01,-side*pi/2)
+     box(bloom,x,.031,z,5,.003,5)
+    }
+   }
+   if(!renderer.cpu)for(let k=0;k<7;k++){
+    const x=side*(k%2?2.75:3.1),z=-13.4-k*2.19
+    box(bloom,x,.88,z+.13,1.66,1.93,.01)
+    box(bloom,x,.031,z,3.4,.003,3.4)
    }
   }
-  // 3 Interactive Magical Skill Artifacts
-  addStation(-8,0,-8,'Frontend Craft','React · TypeScript · Three.js','<h2>Frontend & 3D Graphics</h2><p>Building responsive, interactive web interfaces and real-time 3D WebGL experiences using React, TypeScript, Three.js, and modern CSS.</p>',glow)
-  addStation(8,0,-8,'Backend & APIs','Python · FastAPI · Node.js','<h2>Backend Systems</h2><p>Designing fast, scalable REST and real-time APIs with Python, FastAPI, and Node.js.</p>',glow)
-  addStation(0,0,10,'Data & AI Security','SQL · MongoDB · AI Eval','<h2>Storage & AI Security</h2><p>Managing relational and document databases (SQL, MongoDB) alongside AI coding-agent evaluation and phishing detection.</p>',glow)
+  // Concentric voussoirs over the portal opening.
+  for(let j=0;j<31;j++){
+   const a=(j+.5)*pi/31
+   for(const rad of [3.15,3.53]){
+    prop(0,rad<3.3?brass:stone,rad*Math.cos(a),2.27+rad*Math.sin(a),-17.96,.35,rad*.101,.69,0,a)
+   }
+  }
+  for(const side of [-1,1]){
+   pillar(brass,side*3.15,1.14,-17.96,.37,2.28)
+   pillar(stone,side*3.53,1.14,-17.96,.43,2.28)
+  }
+  polishedStone(floor)
+  // Radial tracery above the open passage, silhouetted against amber glass.
+  for(const side of [-1,1]){
+   const x=side*7.32,z=-19
+   box(brick,x,6.4,z,8.44,12.8,1.25)
+   for(let j=-1;j<=1;j++){
+    const col=x+j*3.15
+    pillar(slate,col,6.43,z+.79,.84,12.86)
+    for(const y of [.28,.72,5.6,11.87,12.42])pillar(brass,col,y,z+.79,1.04,.22)
+   }
+   for(const y of [.41,5.35,12.95])box(slate,x,y,z,8.6,.54,2.15)
+  }
+  box(slate,0,9.28,-19,6.24,7.98,1.22)
+  const sunburst=makeWorldTex(512,1,(q,n)=>{
+   const g=q.createRadialGradient(n*.5,n*.5,0,n*.5,n*.5,n*.5)
+   g.addColorStop(0,'#fff5c8');g.addColorStop(.59,'#f7a354');g.addColorStop(.92,'#923e28');g.addColorStop(1,'#40192b')
+   q.fillStyle=g;q.fillRect(0,0,n,n)
+   for(let j=0;j<12000;j++){q.fillStyle=rand()<.5?'#ffe7a121':'#56231623';q.fillRect(rand()*n,rand()*n,rand()*12,rand()*6)}
+  })
+  mesh(S,new T.CircleGeometry(3.35,80),new T.MeshBasicMaterial({map:sunburst}),0,9.21,-18.32)
+  for(const radius of [.64,1.52,2.86,3.35,3.56]){
+   mesh(S,new T.TorusGeometry(radius,.085,6,72),brass,0,9.21,-18.21)
+  }
+  for(let j=0;j<24;j++){
+   const a=j*pi/12,r=j%3?2.45:1.99
+   prop(0,slate,r*Math.cos(a),9.21+r*Math.sin(a),-18.15,j%3?1.82:2.73,.092,.14,0,a)
+   prop(1,flame,3.57*Math.cos(a),9.21+3.57*Math.sin(a),-18.14,.092,.092,.092)
+  }
+  if(!renderer.cpu){
+   const light=new T.PointLight(0xff9144,34,15)
+   light.position.set(0,4.8,-14);S.add(light)
+   if(gfxQuality!=='low')for(const side of [-1,1]){
+    const lamp=new T.PointLight(0xffab61,26,10)
+    lamp.position.set(side*6,3.65,-14);S.add(lamp)
+   }
+   // The mirror fragments catch cool sky light above the amber gallery.
+   const dust=new Float32Array((gfxQuality==='low'?90:310)*3)
+   for(let j=0;j<dust.length;j+=3){
+    dust[j]=rand()*26-13;dust[j+1]=rand()*11;dust[j+2]=rand()*34-17
+   }
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.BufferAttribute(dust,3))
+   const motes=new T.Points(geo,new T.PointsMaterial({color:0xffcf82,size:.042,transparent:true,opacity:.78,depthWrite:false}))
+   S.add(motes);envAnim.push({o:motes,type:'orbit'})
+  }
  }else if(i===3){
   verdantGorge(prop,rand,bark,leaf,fern,useNight)
   if(!renderer.cpu){
    const blades=[]
-   for(let j=0;j<1150;j++){
+   for(let j=0;j<(gfxQuality==="low"?250:1150);j++){
     const a=rand()*2*pi,r=4+rand()*21,x=r*Math.sin(a),z=r*Math.cos(a)
     if(Math.abs(x)<2||Math.abs(z)<1.5)continue
     for(let k=0;k<18;k++){
@@ -529,10 +668,6 @@ function landscape(prop,stone,dark,glow){
    grass.setAttribute('position',new T.Float32BufferAttribute(blades,3));grass.computeVertexNormals()
    mesh(S,grass,new T.MeshStandardMaterial({color:0x608336,side:T.DoubleSide,roughness:1})).receiveShadow=true
   }
-  // Experience stations
-  addStation(-7,0,-6,'Handshake AI','AI Coding Agent Evaluator','<h2>Handshake AI</h2><p>Evaluating AI coding agents for correctness, architecture, and real-world software engineering quality.</p>',glow)
-  addStation(7,0,-6,'Ignitia 2K27','Technical Operations Lead','<h2>Ignitia 2K27 · PSIT Kanpur</h2><p>Leading technical operations, platform engineering, and event tech infrastructure at PSIT Kanpur.</p>',glow)
-  addStation(0,0,10,'Build with Bharat 2.0','NIT Delhi Semifinalist','<h2>Team Zeyotech · NIT Delhi</h2><p>Reached the semifinals of Build with Bharat 2.0 at NIT Delhi with CyberGuard AI.</p>',glow)
  }else if(i===4){
   // WORLD 4: THOR — SOLAR CROWN (Contact · Asgardian Celestial Kingdom)
   // Rainbow Cosmic Bifrost Bridge leading to Throne Room
@@ -554,13 +689,13 @@ function landscape(prop,stone,dark,glow){
    bridge.color.setHex(0xffffff);bridge.map=bridge.bumpMap=bridge.emissiveMap=prism
    bridge.emissive.setHex(0xffffff);bridge.emissiveIntensity=.21;bridge.roughness=.25;bridge.bumpScale=.018
   }
-  const span=mesh(S,new T.PlaneGeometry(4.2,38),bridge,0,.024,-6)
+  const span=mesh(S,new T.PlaneGeometry(4.2,38),bridge,0,.024,6)
   span.rotation.x=-pi/2;span.receiveShadow=true
   const gold=mat(0xd7a84e,.77)
   for(let side of [-1,1]){
-   box(gold,side*2.16,.025,-6,.14,.05,38)
-   box(dark,side*2.29,.025,-6,.1,.045,38)
-   for(let j=-24;j<13;j+=1.5)box(gold,side*2.42,.033,j,.22,.04,.22,.785)
+   box(gold,side*2.16,.025,6,.14,.05,38)
+   box(dark,side*2.29,.025,6,.1,.045,38)
+   for(let j=-12;j<25;j+=1.5)box(gold,side*2.42,.033,j,.22,.04,.22,.785)
   }
   // Cascading Waterfalls flanking the Golden Palace
   const water=makeWorldTex(256,1,(q,n)=>{
@@ -575,13 +710,13 @@ function landscape(prop,stone,dark,glow){
    envAnim.push({o:wf,type:'waterfall',phase:s})
   }
   for(let k=0;k<24;k++){
-   if(k%8===4)continue
+   if(k%8===4||k===0)continue
    let a=k*pi/12,x=16*Math.sin(a),z=16*Math.cos(a)
    obstacles.push([x,z,1.31,10])
    pillar(stone,x,5,z,1.45,10)
    for(let y of [.45,9.55]){pillar(dark,x,y,z,2.15,.9);pillar(warm,x,y+.11,z,2.21,.12)}
    box(stone,x,10.5,z,4.4,1,2.3,-a)
-   if(k%4===0){
+   if(k%4===0&&k!==12){
     let bx=13*Math.sin(a),bz=13*Math.cos(a)
     pillar(dark,bx,.6,bz,.7,1.2)
     let flame=mesh(S,new T.ConeGeometry(.42,.9,8),lit(0xff922b),bx,1.55,bz)
@@ -592,8 +727,6 @@ function landscape(prop,stone,dark,glow){
    towers.push({x:s*24,z:0,height:6,w:6,depth:10})
    box(stone,s*24,3,0,6,6,10)
   }
-  // Throne Room Contact Pad
-  addStation(0,0,10,'Asgard Throne · Contact','Email · GitHub · LinkedIn','<h2>Connect with Siddhartha</h2><p>Ready to collaborate on web apps, 3D experiences, or AI security tools.</p><a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/">GitHub ↗</a> <a href="mailto:siddharthasingh@example.com">Email ↗</a> <button onclick="portfolio()">Full Portfolio Index</button>',glow)
  }else{
   // WORLD 5: NEVERMORE (Secret Archive · Gothic Mansion)
   windowed(0,-38,32,14,10,dark,true)
@@ -612,8 +745,9 @@ function landscape(prop,stone,dark,glow){
     box(silver,x,.9,z,.57,.11,.33);box(silver,x,.82,z,.12,.61,.33)
    }
   }
-  addStation(0,0,8,'Nevermore Secret Archive','Easter Egg Unlocked','<h2>You Unlocked Nevermore</h2><p>Congratulations on exploring all five universes! In my original Nevermore portfolio, visitors search rooms for clues, restore power, and trace a pattern lock.</p><a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/portfolio-nevermore">Nevermore Source ↗</a>',glow)
  }
+ resumeLandmarks(prop,stone,dark,silver,warm,glow)
+ buildMoment(prop,dark,silver)
  finishArchitecture(prop,stone,dark,silver,warm,useNight)
  // Repeated architectural details share the existing instance batches.
  if(!renderer.cpu){
@@ -653,15 +787,15 @@ function landscape(prop,stone,dark,glow){
    }
    const shards=group(S),glass=mat(0x886cb1,.86)
    glass.roughness=.08
-   for(let j=0;j<32;j++){
-    const a=j*2.4,r=12+j%6
-    const shard=mesh(shards,new T.OctahedronGeometry(.5),glass,r*Math.cos(a),3+j%8,r*Math.sin(a))
+   for(let j=0;j<(gfxQuality==="low"?9:22);j++){
+    const a=j*2.4,r=8+j%4
+    const shard=mesh(shards,new T.OctahedronGeometry(.5),glass,r*Math.cos(a),6+j%8,r*Math.sin(a))
     shard.scale.set(.6,1+j%4,.22);shard.rotation.set(a,a,.7)
    }
    envAnim.push({o:shards,type:'orbit'})
   }else if(i===4){
    for(let k=0;k<24;k++){
-    if(k%8===4)continue
+    if(k%8===4||k===0)continue
     const a=k*pi/12,x=16*Math.sin(a),z=16*Math.cos(a)
     for(let y of [1.19,1.32,8.7,8.82])pillar(brass,x,y,z,1.88,.09)
     for(let t=0;t<12;t++){
@@ -881,8 +1015,15 @@ function cityMotion(p,v,d){
    const catchUp=T.MathUtils.clamp((6.8-p.y)*9-vy*4+20,0,63)
    vy+=(turn?catchUp:Math.max(load*-radial.y,catchUp*(1-T.MathUtils.smoothstep(p.y,4,7))))*dt
    vy=T.MathUtils.clamp(vy,-12,12)
+  }else if(acro?.kind==='roll'){
+   // Carry the impact forward, then progressively return control to the player.
+   const recover=T.MathUtils.smoothstep(acro.t,.54,.97)
+   velocity.clampLength(0,6.4).multiplyScalar(Math.exp(-1.95*(1-recover)*dt))
+   velocity.lerp(v.clone().multiplyScalar(strideSpeed()),1-Math.exp(-13*recover*dt))
   }else if(p.y>rooftop+.02&&!climbing){
-   velocity.multiplyScalar(Math.exp(-.24*dt)).addScaledVector(v,10*dt).clampLength(0,23)
+   // Air steering can redirect a web launch without adding sprint speed every frame.
+   const limit=active?23:Math.max(strideSpeed(),velocity.length()*Math.exp(-.24*dt))
+   velocity.multiplyScalar(Math.exp(-.24*dt)).addScaledVector(v,10*dt).clampLength(0,limit)
   }else velocity.lerp(v.clone().multiplyScalar(strideSpeed()),1-Math.exp(-13*dt))
   vy-=20*dt;p.addScaledVector(velocity,dt);p.y+=vy*dt
   resolveBuildings(p,v,dt,startY,true)
@@ -1418,6 +1559,57 @@ function finishArchitecture(prop,stone,dark,silver,warm,night){
      box(alloy,x,y+.26,-31.77,.68,.08,.08)
     }
    }
+  }
+ }
+}
+
+// Project the hall from below the tiles. The previous projection stays
+// attached to the floor between captures, even when the camera turns.
+function polishedStone(floor){
+ if(renderer.cpu||compactDevice||gfxQuality==='low'||!renderer.setRenderTarget)return
+ const buffer=new T.WebGLRenderTarget(384,216,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const camera=new T.PerspectiveCamera(),matrix=new T.Matrix4()
+ const strength={value:0}
+ floor.addEventListener('dispose',()=>buffer.dispose())
+ floor.customProgramCacheKey=()=> 'rift-reflection'
+ floor.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,{reflection039:{value:buffer.texture},mirror039:{value:matrix},strength039:strength})
+  shader.vertexShader='uniform mat4 mirror039; varying vec4 tile039;\n'+shader.vertexShader.replace(
+   '#include <project_vertex>','#include <project_vertex>\n tile039=mirror039*modelMatrix*vec4(transformed,1.);')
+  shader.fragmentShader='uniform sampler2D reflection039; uniform float strength039; varying vec4 tile039;\n'+shader.fragmentShader.replace(
+   '#include <opaque_fragment>',`
+    vec2 st=tile039.xy/max(.001,tile039.w)*.5+.5;
+    float fade039=smoothstep(0.,.055,min(min(st.x,st.y),min(1.-st.x,1.-st.y)));
+    float fresnel039=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+    vec3 stoneLight=texture2D(reflection039,st+normal.xy*.002,1.3).rgb;
+    outgoingLight+=stoneLight*strength039*fade039*(.056+.27*fresnel039);
+    #include <opaque_fragment>`)
+ }
+ let previous=-1
+ S.userData.reflectFloor=()=>{
+  if(C.position.y<.1||ratio<.76){strength.value=0;return}
+  if(time-previous<(gfxQuality==='high'?.033:.066))return
+  previous=time
+  const size=gfxQuality==='high'?640:384
+  buffer.setSize(size,Math.round(size/C.aspect))
+  camera.copy(C,false)
+  camera.position.y*=-1
+  camera.up.set(0,1,0).applyQuaternion(C.quaternion);camera.up.y*=-1
+  const forward=C.getWorldDirection(V());forward.y*=-1
+  camera.lookAt(forward.add(camera.position));camera.updateMatrixWorld()
+  matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+  const last=renderer.getRenderTarget(),shadows=renderer.shadowMap
+  const {autoUpdate,needsUpdate}=shadows
+  const showShadow=shadow.visible
+  ground.visible=shadow.visible=false
+  shadows.autoUpdate=shadows.needsUpdate=false
+  try{
+   renderer.setRenderTarget(buffer);renderer.render(S,camera)
+   strength.value=1
+  }finally{
+   ground.visible=true;shadow.visible=showShadow
+   shadows.autoUpdate=autoUpdate;shadows.needsUpdate=needsUpdate
+   renderer.setRenderTarget(last)
   }
  }
 }

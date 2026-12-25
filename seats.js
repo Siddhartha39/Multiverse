@@ -42,7 +42,7 @@ function lightweightSeat(index){
 // Bake one small transparent frame per idle menu tick. Playback then costs
 // only a canvas copy per card, even on a repeat visit after playing.
 const seatLoop=(()=>{
- const size=160,frames=40,cache=[],actors=new Map()
+ const size=compactDevice?112:160,frames=compactDevice?20:40,cache=[],actors=new Map()
  let controller,stage,cam,pivot,rim,cursor=0,loaded=false
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  function add(j,rig){
@@ -55,7 +55,7 @@ const seatLoop=(()=>{
    if(cache[j]?.length===frames)continue
    cache[j]??=[]
    if(stagedModels.has(j))add(j,stagedModels.get(j))
-   else if(!modelFiles[j])add(j,lightweightSeat(j))
+   else if(saveBytes||!modelFiles[j])add(j,lightweightSeat(j))
    else pending.push(j)
   }
   for(const j of pending){
@@ -78,7 +78,7 @@ const seatLoop=(()=>{
    rim=new T.DirectionalLight(color,intensity)
    rim.position.set(x,y,z);stage.add(rim)
   }
-  renderer.setPixelRatio(1);renderer.setSize(size*2,size*2,false)
+  renderer.setPixelRatio(1);renderer.setSize(size*(compactDevice?1:2),size*(compactDevice?1:2),false)
   renderer.setClearColor(0,0);renderer.shadowMap.enabled=false
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.32
   controller=new AbortController()
@@ -128,7 +128,7 @@ const seatLoop=(()=>{
    if(!seq?.length)continue
    const button=cards.children[j],canvas=button.firstElementChild
    if(seq.length===frames)seq.start??=t
-   const frame=reduced.matches?0:seq.length<frames?seq.length-1:Math.floor((t-seq.start)/[69,85,96,105,89,82][j])%frames
+   const frame=reduced.matches?0:seq.length<frames?seq.length-1:Math.floor((t-seq.start)*frames/40/[69,85,96,105,89,82][j])%frames
    if(canvas.last===frame)continue
    const ctx=canvas.getContext('2d')
    ctx.clearRect(0,0,size,size);ctx.drawImage(seq[frame],0,0)

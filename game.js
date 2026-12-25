@@ -1,14 +1,15 @@
 const worlds=[
-['039','Ember City','About me','#ff4d4d','I’m Siddhartha Singh, a prefinal-year Computer Science student at PSIT Kanpur, graduating in 2028. I build web applications and explore how AI can help people spot online threats.'],
+['039','Ember City','About & education','#ff4d4d','I’m Siddhartha Singh, a prefinal-year Computer Science student at PSIT Kanpur, graduating in 2028. I build web applications and explore how AI can help people spot online threats.'],
 ['101','Arc Forge','Projects','#58daff','CyberGuard AI (phishing detector, SOC RAG copilot, Chrome extension & Android app), SafePath (real-time GPS road safety), CampusKart (campus marketplace & live WebSocket feeds), and SwasthFarm (poultry monitoring & AI biosecurity chatbot).'],
 ['404','Mirror Rift','Skills','#f59e0b','I use React and TypeScript for interfaces, Python and FastAPI or Node.js for APIs, and SQL and MongoDB for storage. My interests include AI evaluation and phishing detection.'],
 ['616','Verdant Core','Experience','#4ade80','I evaluate AI coding agents at Handshake AI and build web applications as a freelance developer. At PSIT Kanpur, I lead technical operations for Ignitia 2K27.'],
-['777','Solar Crown','Contact','#93c5fd','My team placed second at BuildForge with real-time collaboration tools. CyberGuard AI took Team Zeyotech to the semifinals of Build with Bharat 2.0 at NIT Delhi.'],
+['777','Solar Crown','Achievements','#93c5fd','My team placed second at BuildForge with real-time collaboration tools. CyberGuard AI took Team Zeyotech to the semifinals of Build with Bharat 2.0 at NIT Delhi.'],
 ['013','Nevermore','Secret archive','#ff5757','You found the mansion. In my original portfolio, visitors search rooms for clues, restore power and trace a pattern to open the lockers.']
 ],c=fx.getContext('2d'),keys={},done=new Set(),link=(url,name)=>'<a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/'+url+'">'+name+' ↗</a> '
 try{JSON.parse(localStorage.mv039||'[]').forEach(i=>done.add(i))}catch{}
 let w,h,u,x=0,y=0,tx=0,ty=0,i=-1,z,score,gx,gy,last=0,ac,on=false,flash=0,msg='',time=0
-let timeMode='auto',weatherMode='clear',gfxQuality='medium',thrusters=[],webStrands=[],shockRing=null,weatherDrops=[]
+let timeMode='auto',weatherMode='clear',gfxQuality=compactDevice?'low':'medium',thrusters=[],webStrands=[],shockRing=null,weatherDrops=[]
+try{if(!saveBytes&&['low','medium','high'].includes(localStorage.graphics039))gfxQuality=localStorage.graphics039}catch{}
 let shakeTime=0,mjolnirThrow=0,mjolnirMesh=null,nearStation=null
 
 function resize(){fx.width=w=innerWidth;fx.height=h=innerHeight;u=Math.min(w,h)}
@@ -63,25 +64,13 @@ const worldTracks=[
 ]
 let bgm=null,bgmSrc=''
 const audioCache=new Map()
-function preloadMusic(src){
- if(!src)return Promise.resolve()
- if(audioCache.has(src))return Promise.resolve(audioCache.get(src))
- return new Promise(resolve=>{
-  const a=new Audio(encodeURI(src))
-  a.preload='auto';a.volume=.55
-  const done=()=>{a.removeEventListener('canplaythrough',done);a.removeEventListener('error',done);audioCache.set(src,a);resolve(a)}
-  a.addEventListener('canplaythrough',done,{once:true})
-  a.addEventListener('error',done,{once:true})
-  a.load()
-  setTimeout(done,4500)
- })
-}
 function playMusic(src,loop=true){
  if(!src){stopMusic();return}
  if(bgmSrc===src&&bgm){bgm.muted=!on;if(on&&bgm.paused)bgm.play().catch(()=>{});return}
  stopMusic()
  bgmSrc=src
- bgm=audioCache.get(src)||new Audio(encodeURI(src))
+ bgm=audioCache.get(src)||new Audio()
+ if(!bgm.src){bgm.preload='none';bgm.src=encodeURI(src)}
  audioCache.set(src,bgm)
  bgm.currentTime=0;bgm.loop=loop;bgm.volume=.55;bgm.muted=!on
  if(on)bgm.play().catch(()=>{})
@@ -105,6 +94,7 @@ function openSettings(){
 }
 function setGfx(q){
  gfxQuality=q
+ try{localStorage.graphics039=q}catch{}
  if(i>=0){let cur=i;fly(cur,inStreet)}else openSettings()
 }
 settings.onclick=openSettings
@@ -115,23 +105,19 @@ function render(){
 }
 render()
 
-function popup(title,body){box.innerHTML='<div class=row><div class=label>'+title+'</div><button aria-label="Close" onclick="box.close()">✕</button></div>'+body;if(!box.open)box.showModal()}
-function portfolio(){reset();popup('Siddhartha Singh',worlds.slice(0,5).map(([n,t,s],j)=>'<button onclick="detail('+j+')">'+s+'<small>'+t+' →</small></button>').join('')+'<br>'+link('','GitHub')+(i>=0?'<button onclick="returnToCards()">Exit world</button>':''))}
+function popup(title,body){box.scrollTop=0;box.innerHTML='<div class=row><div class=label>'+title+'</div><button aria-label="Close" onclick="box.close()">✕</button></div>'+body;if(!box.open)box.showModal()}
+function portfolio(){resumeMenu()}
 menu.onclick=portfolio
-function detail(j,won=false){let [n,t,s,col,p]=worlds[j],next=worlds.findIndex((_,k)=>!done.has(k))
-const pLinks=j===1
- ?'<a target="_blank" rel="noopener" href="https://cyberguard-aii.vercel.app/">CyberGuard Live ↗</a> '+link('Cyberguard-AI','CyberGuard GitHub')+link('Safepath','SafePath')+'<a target="_blank" rel="noopener" href="https://www.campuskart.shop/">CampusKart ↗</a> <a target="_blank" rel="noopener" href="https://swasthfarm.netlify.app/">SwasthFarm ↗</a> '
- :([5].includes(j)?link('portfolio-nevermore','Nevermore'):'')+(j===0?link('','GitHub'):'')
-popup(won?t+' cleared':t,'<h2>'+s+'</h2><p>'+p+'</p>'+pLinks+'<button class=cta onclick="fly('+(won?next:j)+')">'+(won?(next===5?'Enter Nevermore':'Next · '+worlds[next][1]):'Explore '+t)+' →</button><button onclick="portfolio()">Portfolio index</button>')}
+function detail(j){chapterView(j)}
 
 const T=THREE,V=(...a)=>new T.Vector3(...a),pi=Math.PI,rand=Math.random
 const powers=['Web Swing','Repulsor Flight','Eldritch Blink','Gamma Smash','Bifrost Bolt','Shadow Rush']
 const tips=[
- 'Q Start / release swing · E Roof zip · F Rooftop bio',
- 'Q Flight · Space Rise · C Descend · Shift Boost · E Repulsor',
- 'Q Blink · E Draw / change preview · F Return',
- 'Q Gamma smash · Break rocks',
- 'Q throws Mjolnir · E calls Bifrost Lightning · Throne Contact (F)',
+ 'Q Start / release swing · E Roof zip · F Web hang / rooftop bio',
+ 'Q Flight · Space Rise · C Descend · Shift Boost · E Repulsor · F Suit scan',
+ 'Q Blink · E Draw / change preview · F Meditate',
+ 'Q Gamma smash · F Gamma roar',
+ 'Q Throw hammer · E Lightning · F Sit on throne',
  'Explore the misty forest & Nevermore Secret Archive (F)'
 ]
 let intro=0,keyLight,obstacles=[],renderer,S,C,avatar,body,legs,arms,scarf,shadow,cores,ambient,beam,particles,ground,run=0,yaw=0,pitch=.35,vy=0,cool=0,active=0,target,moveX=0,moveZ=0,drag=null,step=0,zoom=0,dir=0,perf=0,frames=0,ratio=1
@@ -216,7 +202,7 @@ function build(preview=false){
 }
 
 let view=document.createElement('canvas');view.id='view';fx.before(view)
-function fit(){inspectDirty=true;resize();if(!C)return;C.aspect=w/h;C.updateProjectionMatrix();if(!renderer.cpu)renderer.outputColorSpace=T.SRGBColorSpace;renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)}
+function fit(){inspectDirty=true;resize();if(!C)return;ratio=Math.min(ratio,Math.sqrt(pixelBudget()/(w*h)));C.aspect=w/h;C.updateProjectionMatrix();if(!renderer.cpu)renderer.outputColorSpace=T.SRGBColorSpace;renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)}
 onresize=fit
 function reset(){moveX=moveZ=0;drag=null;knob.style.transform='';for(let k in keys)keys[k]=false}
 let heroReturn=null
@@ -225,6 +211,7 @@ function returnToCards(after){
  const index=i
  // Keep the active skeleton alive when the rest of the world is released.
  if(glbRig){
+  if(i===0){glbRig.root.rotation.set(0,0,0);glbRig.root.position.set(0,0,0)}
   glbRig.root.removeFromParent()
   stagedModels.set(index,glbRig)
  }
@@ -302,17 +289,18 @@ function showModel(){
  C.position.copy(focus).addScaledVector(V(-Math.sin(inspectYaw)*Math.cos(inspectPitch),Math.sin(inspectPitch),Math.cos(inspectYaw)*Math.cos(inspectPitch)),distance)
  C.fov=39;C.updateProjectionMatrix();C.lookAt(focus);renderWindows(0);renderer.render(S,C)
 }
+function pixelBudget(){return gfxQuality==='low'?420000:gfxQuality==='medium'?950000:1650000}
 function fly(j,street=false,fromCard=false){
  if(typeof seatLoop!=="undefined")seatLoop.stop()
  home(fromCard);inStreet=street;meterTime=last;meterFrames=0
  playMusic(worldTracks[j])
  if(!renderer){if(view.getContext('webgl2',{alpha:true,antialias:false})||view.getContext('webgl',{alpha:true,antialias:false}))renderer=new T.WebGLRenderer({canvas:view,alpha:true,antialias:false,powerPreference:'high-performance'});else renderer=new CPU(view)}
- resetSwing();roofZip.hidden=j!==0;windup=impact=turnLean=castAge=0;smashing=false;fxRig=null
+ acro=null;resetSwing();roofZip.hidden=j!==0;windup=impact=turnLean=castAge=0;smashing=false;fxRig=null
  intro=matchMedia("(prefers-reduced-motion: reduce)").matches?0:1;i=j;score=run=vy=active=cool=dir=perf=frames=shakeTime=mjolnirThrow=0;velocity.set(0,0,0);yaw=0;pitch=.17;dir=-yaw;target=null
  inspectModel(false);document.body.style.setProperty('--world',worlds[i][3]);scene.style.backgroundImage='url('+i+'.webp)';hud.hidden=false;ironhud.hidden=i!==1
  build()
- const maxPix=gfxQuality==='low'?460000:gfxQuality==='medium'?950000:1650000
- ratio=Math.min(1.5,devicePixelRatio,Math.sqrt(maxPix/(w*h)));fit();C.position.set(-1.35,1.55,-2.32);C.lookAt(0,1.24,0)
+ const maxPix=pixelBudget()
+ ratio=Math.min(compactDevice?1.12:1.5,devicePixelRatio,Math.sqrt(maxPix/(w*h)));fit();C.position.set(-1.35,1.55,-2.32);C.lookAt(0,1.24,0)
  if(inStreet){
   document.body.className='play cinematic'
   hud.hidden=ironhud.hidden=true;cinema.hidden=false
@@ -323,9 +311,10 @@ function fly(j,street=false,fromCard=false){
 function showWorldControls(j){
  showAbilityControls()
  daynight.textContent=S.userData.night?'☀ Day':'☾ Night'
- hint.textContent=j===0?'WASD Move · Q Auto swing · E Roof · Space Jump · F Inspect · Drag to turn':'WASD Move · C Walk · Shift Sprint · Space Jump · Q/E Powers · F Inspect · R View'
+ hint.textContent=j===0?'WASD Move · Q Auto swing · E Roof · Space Jump · Shift + Space Running flip · F Inspect · Drag to turn':'WASD Move · C Walk · Shift Sprint · Space Jump · Q/E Powers · F Inspect · R View'
  if(j===1)hint.textContent='WASD Fly · Shift Boost · Drag to steer · F Inspect'
- cast.textContent=powers[i];hud.innerHTML=roster[i]+" • "+worlds[i][1]+'<br><small>'+tips[i]+' · X '+skillNames[i]+'</small>';tone(240)
+ cast.textContent=powers[i];hud.innerHTML=roster[i]+" • "+worlds[i][1]+'<button id="progress" onclick="showMap()"></button><small>'+tips[i]+' · X '+skillNames[i]+'</small>'
+ refreshProgress();tone(240)
 }
 start.onclick=()=>fly(0)
 fightBtn.onclick=sceneBack.onclick=switchFight
@@ -343,7 +332,7 @@ function toggleDayNight(){
  let cur=i;fly(cur)
  avatar.position.copy(savedPos);score=savedScore
  cores.forEach((c,idx)=>{if(!savedCores[idx])c.visible=false})
- const prog=document.getElementById('progress');if(prog)prog.textContent=score+' / 3'
+ refreshProgress()
 }
 function cycleWeather(){
  const modes=['clear','rain','snow','petals']
@@ -357,26 +346,41 @@ let webSide=1,windup=0,impact=0,turnLean=0,smashing=false,castAge=0,blinkStart,b
 function strideSpeed(){
  return keys.shift?9.2:keys.c?1.78:5.55
 }
+// Keep turns local to the skeleton so the chase camera and collider stay upright.
+let acro=null
+function beginAcro(kind,duration){
+ if(!suit.reduced&&glbRig)acro={kind,duration,t:0,queued:false}
+}
 function leap(){
  if(tracing()||crossing||i<0||windup||smashing||((i===1||i===4)&&active))return
+ if(acro?.kind==='roll'){acro.queued=true;return}
  if(i===0&&(climbing||active))return takeoff()
- if(avatar.position.y<=rooftop+.04&&vy<=0)windup=.16
+ if(avatar.position.y<=rooftop+.04&&vy<=0){
+  windup=jumpStyles[i].load
+  suit.landed=Infinity
+ }
 }
 function takeoff(){
  if(i===0){
   if(climbing){velocity.copy(wallNormal).multiplyScalar(8);climbing=false}
   else if(!active&&avatar.position.y>rooftop+.05)return
+  beginAcro(keys.shift&&velocity.length()>5?'flip':'leap',.82)
   releaseWeb();vy=Math.max(vy,8.5);tone(320);return
  }
  if(i>=0&&avatar.position.y<=rooftop+.08&&vy<=0){
-  vy=i===3?12:7.8
+  vy=jumpStyles[i].lift
+  suit.jumping=true
+  if(i===3&&!suit.reduced)fxRig?.burst(avatar.position,1.7)
   tone(i===3?140:320)
  }
 }
 function nearest(){
  let a=avatar.position,avail=cores.filter(c=>c.visible)
  if(!avail.length){
-  if(stations.length)return {position:V(stations[0].x,stations[0].y,stations[0].z)}
+  if(stations.length){
+   const st=stations[S.userData.route]||stations[0]
+   return {position:V(st.x,st.y,st.z),station:st}
+  }
   return {position:V(0,0,-29)}
  }
  // Break near-ties in favour of the direction the player is looking.
@@ -390,6 +394,7 @@ function nearest(){
 function power(isQ=false){
  if(tracing()||crossing||i<0||cool>0||box.open||examining)return
  windup=0;castAge=0
+ if(!(i===4&&isQ)){suit.jumping=false;suit.landed=Infinity}
  if(i===0){
   attachLine()
   return
@@ -431,9 +436,11 @@ function smashLanding(){
   }
 }
 function doInteract(){
+ if(suit.moment||nearStation?.moment)return momentAction()
+ if(i===4&&(suit.throne||nearStation?.throne))return royalAction()
  if(!nearStation)return
  if(nearStation.isPortal)return enterGate(nearStation.gate)
- popup(nearStation.subtitle,nearStation.bodyHtml)
+ visitStop(nearStation)
 }
 interact.onclick=doInteract
 roofZip.onclick=zipRoof
@@ -457,6 +464,14 @@ onkeydown=e=>{
  if(typeof cardJump!=="undefined"&&cardJump){if(e.key==="Escape")cardJump.skip=true;return}
  let k=e.key.toLowerCase();if(box.open||i<0)return
  if(crossing)return
+ if(suit.moment){
+  if(!e.repeat&&(k==='f'||k==='escape'))momentAction()
+  return
+ }
+ if(suit.throne){
+  if(!e.repeat&&(k==='f'||k==='escape'))royalAction()
+  return
+ }
  if(k==='b'&&!e.repeat)return switchFight()
  if(inStreet){
   if(k==='escape')return switchFight()
@@ -473,6 +488,8 @@ onkeydown=e=>{
  if(i===1&&k==='e'&&!e.repeat)return repulsor()
  if(i===0&&k==='e'&&!e.repeat)return zipRoof()
  if((k==='e'||k==='q')&&!e.repeat)power(k==='q')
+ if(k==='m'&&!e.repeat)showMap()
+ if(k==='tab'&&!e.repeat&&document.activeElement===document.body){e.preventDefault();portfolio()}
  if(k==='f'&&!e.repeat)doInteract()
  if(k==='n'&&!e.repeat)toggleDayNight()
  if(k==='v'&&!e.repeat)cycleWeather()
@@ -519,7 +536,7 @@ async function toggleGyro(){
 }
 gyrobtn.onclick=toggleGyro
 
-view.onpointerdown=e=>{if(inStreet)return;drag=[e.clientX,e.clientY,e.pointerId];view.setPointerCapture(e.pointerId)}
+view.onpointerdown=e=>{if(inStreet||suit?.throne||suit?.moment)return;drag=[e.clientX,e.clientY,e.pointerId];view.setPointerCapture(e.pointerId)}
 view.onpointermove=e=>{if(!drag||drag[2]!==e.pointerId)return
  if(examining){
   inspectDirty=true;inspectYaw+=(e.clientX-drag[0])*.009
@@ -529,22 +546,38 @@ view.onpointermove=e=>{if(!drag||drag[2]!==e.pointerId)return
  yaw+=(e.clientX-drag[0])*.006;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag[1])*.005,.05,1.15);drag=[e.clientX,e.clientY,e.pointerId]}
 view.onlostpointercapture=()=>drag=null
 function joystick(e){let r=stick.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2,l=Math.max(36,Math.hypot(a,b));moveX=a/l;moveZ=-b/l;knob.style.transform='translate('+36*moveX+'px,'+36*b/l+'px)'}
-stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);joystick(e)}
+let stickPointer=null
+stick.onpointerdown=e=>{if(stickPointer!==null)return;stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
 stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))joystick(e)}
-stick.onlostpointercapture=()=>{moveX=moveZ=0;knob.style.transform=''}
+stick.onlostpointercapture=()=>{stickPointer=null;moveX=moveZ=0;knob.style.transform=''}
 
 function tick(d){
+ if(suit.moment)return momentFrame(d)
+ if(suit.throne)return royalFrame(d)
+ const prevX=avatar.position.x,prevZ=avatar.position.z
  let p=avatar.position,k=keys,A=moveX+!!(k.d||k.arrowright)-!!(k.a||k.arrowleft),B=moveZ+!!(k.w||k.arrowup)-!!(k.s||k.arrowdown),sin=Math.sin(yaw),cos=Math.cos(yaw),v=V(A*cos+B*sin,0,A*sin-B*cos).clampLength(0,1)
  cool=Math.max(0,cool-d);active=Math.max(0,active-d);shakeTime=Math.max(0,shakeTime-d)
  castAge+=d;impact*=Math.exp(-9*d)
  if(windup>0){windup=Math.max(0,windup-d);if(!windup)takeoff()}
+ if(acro){
+  acro.t+=d/acro.duration
+  if(active||climbing||acro.t>=1){
+   const again=acro.queued&&!active&&!climbing
+   acro=null
+   if(again)leap()
+  }
+ }
+ suit.landed+=d
  const falling=vy
  let flying=i===1&&active>0
  updateSkill(d,p)
+ if(i===4&&target?.station){
+  if(mjolnirThrow>0&&castAge>=.48&&castAge-d<.48||active&&castAge>=.15&&castAge-d<.15)revealTarget(target)
+ }
  if(i===1){
   suit.power+=((flying?1:0)-suit.power)*(1-Math.exp(-5*d))
   suit.shot=Math.max(0,(suit.shot||0)-d)
-  if(suit.aim&&suit.shot<=.16&&suit.shot+d>.16)skill.hits.add(suit.aim)
+  if(suit.aim&&suit.shot<=.16&&suit.shot+d>.16)revealTarget(suit.aim)
  }
  if(i===2&&active&&castAge>=.18&&blinkStart){
   p.copy(blinkEnd);p.y=.16;blinkStart=null;fxRig?.burst(p,3)
@@ -557,18 +590,44 @@ function tick(d){
   const startY=p.y
   if(active&&i===5){v.copy(target.position).sub(p);v.y=0;v.normalize()}
   if(smashing)velocity.addScaledVector(v,3*d)
-  else velocity.lerp(v.multiplyScalar(active&&i===5?37:flying?18:strideSpeed()),1-Math.exp(-(p.y>rooftop+.05?3.2:i===3?7:11)*d))
+  else{
+   const response=p.y>rooftop+.05?3.2:i===3?7:11
+   const brake=active?1:T.MathUtils.lerp([1,.58,.92,.34,.56,.8][i],1,T.MathUtils.smoothstep(suit.landed,0,jumpStyles[i].recover*.64))
+   velocity.lerp(v.multiplyScalar(active&&i===5?37:strideSpeed()*brake),1-Math.exp(-response*d))
+  }
   if(!active&&velocity.length()>18)velocity.multiplyScalar(Math.exp(-7*d))
   p.addScaledVector(velocity,d)
-  vy-=20*d
+  const style=jumpStyles[i]
+  const gravity=suit.jumping?style.gravity:20
+  vy-=gravity*d
+  if(suit.jumping){
+   // Brake with the suit before touchdown. The cloak slows the entire descent.
+   if(i===1&&vy<0&&p.y-rooftop<1.6)vy+=Math.max(0,-4.2-vy)*(1-Math.exp(-12*d))
+   if(i===2)vy=Math.max(-3.25,vy)
+  }
   if(i===1&&suit.power>.02)vy=Math.max(vy,-7)
-  p.y=Math.max(0,p.y+vy*d);if(p.y===0)vy=0
+  // Integrate the mean vertical velocity so low frame rates keep the same apex.
+  const vertical=suit.jumping?(falling+vy)*.5:vy
+  p.y=Math.max(0,p.y+vertical*d);if(p.y===0)vy=0
   resolveBuildings(p,v,d,startY,false)
  }
+ if(acro&&(climbing||active||acro.kind==='roll'&&p.y>rooftop+.08))acro=null
+ if(i>0&&vy===0&&p.y<=rooftop+.001&&(suit.jumping||falling<-3&&!active)){
+  suit.jumping=false
+  suit.landed=0
+  if(!suit.reduced&&(i===3||i===4||i===5)){
+   shockRing.position.copy(p);shockRing.position.y+=.09
+   shockRing.scale.setScalar(.4);shockRing.visible=true
+  }
+ }
  if(falling<-1&&vy===0&&!climbing){
+  if(i===0&&!active){
+   acro=null
+   if(falling<-5&&velocity.length()>3.2)beginAcro('roll',.68)
+  }
   impact=Math.min(1,-falling/10);footfall(impact*1.5)
-  if(smashing)smashLanding()
-  if(falling<-5)fxRig?.burst(p,i===3?5:1.4)
+  if(smashing){revealTarget(target);smashLanding()}
+  if(falling<-5)fxRig?.burst(p,i===3?5:i===4?2.7:1.4)
  }
  if(!active)for(let [x,z,r,h] of obstacles){
   let dx=p.x-x,dz=p.z-z,l=Math.hypot(dx,dz)
@@ -596,7 +655,14 @@ function tick(d){
  }
 
  thrusters.forEach(fl=>{fl.visible=i===1&&flying;if(fl.visible)fl.scale.set(1,.8+.45*rand(),1)})
- mandalas.forEach((m,idx)=>{m.visible=i===2&&active>0;if(m.visible)m.rotation.z+=d*(idx?8:-8)})
+ const magic=i===2&&(active||suit.jumping||suit.landed<.3)
+ mandalas.forEach((m,idx)=>{
+  m.visible=!!magic
+  if(m.visible){
+   m.rotation.z+=d*(idx?1:-1)*(active?8:3)
+   m.scale.setScalar(active?1:.68*(1-T.MathUtils.smoothstep(suit.landed===Infinity?0:suit.landed,0,.3)))
+  }
+ })
 
  let altitude=p.y-rooftop,speed=velocity.length(),air=Math.min(1,altitude*3)
  const aiming=target&&((active&&[2,4].includes(i))||mjolnirThrow>0)
@@ -611,11 +677,15 @@ function tick(d){
  turnLean+=(T.MathUtils.clamp(steer,-1,1)*Math.min(speed/5,1)-turnLean)*(1-Math.exp(-9*d))
  avatar.rotation.y=dir
  const previousStep=Math.floor((run+pi*.5)/pi)
+ // Stride length follows distance actually covered, including wall contact.
+ if(!air&&!climbing&&!active&&!acro&&!windup&&d>0){
+  speed=Math.min(speed,Math.hypot(p.x-prevX,p.z-prevZ)/d)
+ }
  const pace=T.MathUtils.smoothstep(speed,1.9,5.7)
- run+=d*(climbing?8:Math.min(15,speed*(3.55-1.57*pace))*[1.08,.97,1,.83,.92,1.05][i])
+ run+=d*(climbing?8:walkingRate(speed))
  performancePose.update(speed,air)
  let amp=Math.min(1,speed/3.4)*(1-air)
- if(air===0&&speed>.6&&!climbing&&Math.floor((run+pi*.5)/pi)!==previousStep){
+ if(!acro&&suit.landed>.13&&air===0&&speed>.6&&!climbing&&Math.floor((run+pi*.5)/pi)!==previousStep){
   footfall(.42+.5*pace)
  }
  animateLightweightHero(amp,air,flying,speed)
@@ -623,7 +693,7 @@ function tick(d){
  if(glbRig){
   glbRig.update(d,amp,air,flying,speed)
   if(tracing())traceHand(glbRig,drawnGate)
-  if(i===2&&active)mandalas.forEach((circle,j)=>{
+  if(magic)mandalas.forEach((circle,j)=>{
    circle.position.copy(glbRig.bones[j?'rHand':'lHand'].getWorldPosition(V()))
    circle.rotation.y=dir
   })
@@ -653,24 +723,16 @@ function tick(d){
   beam.position.lerpVectors(a,b,.5);beam.scale.set(i===4?4.2:1.1,a.distanceTo(b),i===4?4.2:1.1);beam.quaternion.setFromUnitVectors(up,b.sub(a).normalize())
  }
 
- for(let o of cores){
-  if(!o.visible)continue
-  o.children[0].rotation.y=time*1.8;o.children[0].position.y=1.55+.21*Math.sin(time*3)
-  let hitDist=smashing?0:i===3&&active>0?4.5:2.1
-  let mjHit=mjolnirThrow>0&&mjolnirMesh.visible&&mjolnirMesh.position.distanceTo(o.position)<2.2
-  if(skill.hits.has(o)||(i!==1||p.y<3)&&Math.hypot(p.x-o.position.x,p.z-o.position.z)<hitDist||mjHit||active&&i===4&&o===target&&active<.22){
-   o.visible=false;score++;document.getElementById('progress').textContent=score+' / 3';tone(560+score*120)
-   if(!flying&&o===target&&!smashing&&i!==0){active=0;velocity.multiplyScalar(.22)}
-   if(score===3){let j=i;if(i<5)done.add(i);try{localStorage.mv039=JSON.stringify([...done])}catch{}returnToCards(()=>detail(j,true));return}
-   break
-  }
- }
-
  // Check nearby interactive portfolio station or Dimensional Portal
  nearStation=null
- for(let st of stations){
-  if(Math.hypot(p.x-st.x,p.z-st.z)<3.2&&Math.abs(p.y-st.y)<2.5){nearStation=st;break}
+ let closest=3.2
+ for(const st of stations){
+  const dist=Math.hypot(p.x-st.x,p.z-st.z)
+  if(dist<closest&&Math.abs(p.y-st.y)<2.5){nearStation=st;closest=dist}
  }
+ if(nearStation?.moment&&!momentReady())nearStation=null
+ if(S.userData.remoteUntil>time&&!nearStation?.throne&&!nearStation?.moment)nearStation=S.userData.remoteStop
+ if(nearStation?.throne&&(active||mjolnirThrow||p.y>.1||windup||p.z<-13.4))nearStation=null
  if(portalPrompt)nearStation=portalPrompt
  if(i===2){
   const name=tracing()?'Drawing…':drawnGate?'Next portal':'Draw portal'
@@ -678,7 +740,7 @@ function tick(d){
  }
  if(nearStation){
   if(interact.hidden)interact.hidden=false
-  const label='F · '+nearStation.title
+  const label=(compactDevice?nearStation.throne||nearStation.moment?'':'Open · ':'F · ')+nearStation.title
   if(interact.textContent!==label)interact.textContent=label
  }else if(!interact.hidden)interact.hidden=true
 
@@ -690,7 +752,7 @@ function tick(d){
   ihLock.textContent=flying?'THRUSTERS ENGAGED':'TARGET LOCKED'
  }
 
- let focus=p.clone().add(V(0,i===3?1.43:1.19,0)),radius=(i===3?4.9:i===4?4.5:3.15)+(w<h?.38:0)+.48*amp
+ let focus=p.clone().add(V(0,i===3?1.43:1.19,0)),radius=(i===3?4.9:i===4?4.5:3.15)+(w<h?1.15:0)+.48*amp
  focus.x+=cos*.36*(1-intro);focus.z+=sin*.36*(1-intro)
  if(shakeTime>0&&!matchMedia("(prefers-reduced-motion: reduce)").matches)focus.add(V((rand()-.5)*.28,(rand()-.5)*.28,(rand()-.5)*.28))
  if(gfxQuality==='high'){
@@ -749,21 +811,36 @@ function tick(d){
  }
 
  if(!nearStation?.isPortal&&!tracing()){
- if(cores.length){
-  let goal=nearest().position.clone(),meters=Math.round(goal.distanceTo(p)),angle=Math.atan2(goal.x-p.x,p.z-goal.z)-yaw
-  c.save();c.translate(w/2,h*.22);c.fillStyle='white';c.shadowColor='black';c.shadowBlur=5;c.textAlign='center';c.font='bold 14px monospace';c.fillText(meters+' m',0,33);c.rotate(angle);c.beginPath();c.moveTo(0,-14);c.lineTo(10,10);c.lineTo(0,5);c.lineTo(-10,10);c.closePath();c.fillStyle=worlds[i][3];c.fill();c.restore()
+ const portraitScreen=w<=760&&h>w
+ const mr=Math.min(52,u*.085),mx=portraitScreen?w*.05+mr:w*.95-mr
+ const my=portraitScreen?h*.94-147-mr:h*.29+mr
+ const stop=stations[S.userData.route]
+ if(!nearStation&&stop){
+  const meters=Math.round(Math.hypot(stop.x-p.x,stop.y-p.y,stop.z-p.z))
+  const angle=Math.atan2(stop.x-p.x,p.z-stop.z)-yaw
+  const width=Math.min(217,w*.51)
+  c.save()
+  c.translate(portraitScreen?w*.05:w*.95-width,my+mr+7)
+  c.fillStyle='#050c17e8';c.fillRect(0,0,width,29)
+  c.fillStyle='white';c.textAlign='left';c.font='bold 12px monospace'
+  c.fillText(stop.title+' · '+meters+' m',27,19,width-34)
+  c.translate(14,14);c.rotate(angle);c.beginPath();c.moveTo(0,-9);c.lineTo(7,7);c.lineTo(0,3);c.lineTo(-7,7);c.closePath();c.fillStyle=worlds[i][3];c.fill();c.restore()
  }
-
- let mr=Math.min(54,u*.085),mx=w-w*.05-mr,my=h*.27+mr
  c.save()
  c.beginPath();c.arc(mx,my,mr,0,pi*2);c.fillStyle='#070c19d0';c.fill()
  c.lineWidth=2;c.strokeStyle=worlds[i][3];c.stroke()
  c.strokeStyle='#ffffff22';c.lineWidth=1
  c.beginPath();c.moveTo(mx-mr,my);c.lineTo(mx+mr,my);c.moveTo(mx,my-mr);c.lineTo(mx,my+mr);c.stroke()
  for(let st of stations){
-  let dx=st.x-p.x,dz=st.z-p.z,rx=(dx*cos+dz*sin)*mr/36,rz=(-dx*sin+dz*cos)*mr/36
+  const scale=mr/(i===0?22:17)
+  let dx=st.x-p.x,dz=st.z-p.z,rx=(dx*cos+dz*sin)*scale,rz=(-dx*sin+dz*cos)*scale
   let d2=Math.hypot(rx,rz);if(d2>mr-6){rx*=((mr-6)/d2);rz*=((mr-6)/d2)}
-  c.fillStyle=worlds[i][3];c.beginPath();c.arc(mx+rx,my+rz,4.5,0,pi*2);c.fill()
+  if(st.moment||st.throne){
+   c.save();c.translate(mx+rx,my+rz);c.rotate(pi/4)
+   c.fillStyle='#ffe1a1';c.fillRect(-4,-4,8,8);c.fillStyle='#271c10';c.fillRect(-2,-2,4,4);c.restore()
+   continue
+  }
+  c.fillStyle=st===stations[S.userData.route]?'white':readStop(i,st.index)?'#51de98':worlds[i][3];c.beginPath();c.arc(mx+rx,my+rz,portraitScreen?3:4.5,0,pi*2);c.fill()
  }
  c.translate(mx,my);c.rotate(-dir-yaw)
  c.fillStyle='#ffffff';c.beginPath();c.moveTo(0,-7);c.lineTo(5,6);c.lineTo(0,3);c.lineTo(-5,6);c.closePath();c.fill()
@@ -895,7 +972,7 @@ function powerEffects(color){
  const tmp=new T.Object3D()
  function ray(a,b,r){
   const delta=b.clone().sub(a),length=delta.length()
-  if(length<.001||segments.count>=100)return
+  if(length<.001||segments.count>=(suit.throne?220:100))return
   tmp.position.lerpVectors(a,b,.5);tmp.quaternion.setFromUnitVectors(up,delta.normalize())
   tmp.scale.set(r,length,r);tmp.updateMatrix();segments.setMatrixAt(segments.count++,tmp.matrix)
   tmp.scale.set(r*4,length,r*4);tmp.updateMatrix();aura.setMatrixAt(aura.count++,tmp.matrix)
@@ -1030,13 +1107,13 @@ function animateLandscape(d,{trafficLights,trafficCars,pedestrians,destructibles
 function animateLightweightHero(amp,air,flying,speed){
  if(!glbRig){
   body.position.y=1+Math.sin(time*2)*.01+amp*.047*-Math.cos(2*run)
-  body.position.y-=.13*impact+.08*windup/.16;body.rotation.z=turnLean*.16
+  body.position.y-=.13*impact+.08*windup/jumpStyles[i].load;body.rotation.z=turnLean*.16
   body.rotation.x=-amp*.23-(flying?.82:air*.19);body.rotation.y=Math.cos(run)*amp*.16
   for(let n=0;n<2;n++){
    let phase=run+n*pi,swing=Math.sin(phase)*amp,[hip,knee,foot]=legs[n],[arm,elbow]=arms[n]
    hip.rotation.x=.85*swing+.26*amp+air*(flying?-.55:n?.83:-.2)
    knee.rotation.x=-.09-amp*.98*Math.max(0,Math.cos(phase))-.66*air
-   const compress=impact+(windup?1-windup/.16:0)
+   const compress=impact+(windup?1-windup/jumpStyles[i].load:0)
    hip.rotation.x+=.52*compress;knee.rotation.x-=1.04*compress
    if(i===5&&active){hip.rotation.x=n?-.76:.85;knee.rotation.x=n?-.36:-1.45;body.rotation.x=-.87}
    foot.rotation.x=-(hip.rotation.x+knee.rotation.x)*.65
@@ -1084,7 +1161,7 @@ function animateLightweightHero(amp,air,flying,speed){
    const a=hip.rotation.x,b=a+knee.rotation.x,c=b+foot.rotation.x
    sole=Math.min(sole,.956-.45*Math.cos(a)-.42*Math.cos(b)-.08*Math.cos(c)-.12*Math.abs(Math.sin(c)))
   }
-  const shift=T.MathUtils.clamp(-sole,-.23,.1)*(1-air)
+  const shift=T.MathUtils.clamp(-sole,suit.landed<.31||windup?-.42:-.23,.1)*(1-air)
   for(const [hip] of legs)hip.position.y=.956+shift
   body.position.y=1+shift
  }
