@@ -64,7 +64,7 @@ function draftEmail(form){
  window.location.href=contactLinks[0][1]+'?subject=Multiverse%20039%20enquiry&body='+encodeURIComponent(form.elements.note.value)
  return false
 }
-const downloadCV='<a class="downloadCV" href="Siddhartha-Singh.pdf" download>Download résumé ↓</a>'
+const downloadCV='<a class="downloadCV" target="_blank" rel="noopener noreferrer" href="https://drive.google.com/file/d/1Y-Zm8PpR7j4_a__4mFnIQ4BZe8_vtXxu/view?usp=sharing">View résumé ↗</a>'
 function entryView([name,label,body,links]){
  return '<article class="entryView"><h3>'+name+'</h3><small>'+label+'</small><p>'+body+'</p>'+(links?resumeLinks(links):'')+'</article>'
 }
