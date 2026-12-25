@@ -397,10 +397,36 @@ function prepareMotion(root,bones,index,height){
  const hinge=V(1,0,0)
  // Preserve the final local pose across casts, transfers and releases.
  const lastArmPose=new Map()
+ // Correct only the visual root. The collision body and camera stay on their
+ // original path, and the correction releases during the next swing phase.
+ const planted=V(),balance=V(),delta=V(),inverseFacing=new T.Quaternion()
+ let supportFoot=null
+ function supportStep(dt,speed,enabled){
+  const phase=(run/(2*pi)+.75)%1
+  const foot=phase<.5?bones.lFoot:bones.rFoot
+  const jog=T.MathUtils.smoothstep(speed,1.9,5.4)
+  const mid=(phase%.5)-(.25-.06*jog)
+  const stance=enabled&&speed>.55&&Math.abs(mid)<.21-.105*jog
+  if(stance){
+   const position=foot.matrixWorld.elements
+   delta.set(position[12],0,position[14])
+   if(supportFoot!==foot){
+    planted.copy(balance).applyQuaternion(root.parent.quaternion).add(delta)
+   }
+   delta.subVectors(planted,delta).applyQuaternion(inverseFacing.copy(root.parent.quaternion).invert())
+   delta.y=0
+   delta.clampLength(0,.055)
+   balance.add(delta.sub(balance).clampLength(0,dt*1.2))
+  }else balance.multiplyScalar(Math.exp(-dt*(enabled?18:26)))
+  supportFoot=stance?foot:null
+  root.position.x+=balance.x
+  root.position.z+=balance.z
+ }
  let webRecovery=0
  let first=true,groundY=0,lastSpeed=0,inertia=0,weightShift=0
  function update(d,amp,air,flying,speed){
-  if(index===0){root.rotation.set(0,0,0);root.position.z=0}
+  root.position.z=0
+  if(index===0)root.rotation.set(0,0,0)
   if(first&&index===1)for(const s of ['l','r']){
    bones[s+'Knuckles'].quaternion.identity()
    bones[s+'Tips'].quaternion.identity()
@@ -432,11 +458,25 @@ function prepareMotion(root,bones,index,height){
   const sway=Math.sin(time*1.06+index)*.55+.45*Math.sin(time*.52+index)
   const stance=[.16,.035,.045,.22,.085][index]*relax
   const lead=turnLean*grounded
-  const load=(heavy?.063:.039)*Math.min(1,speed/1.78)*(1-air)*Math.cos(phase-.23)-.056*lead
+  const gaitDrive=grounded*amp*(inStreet||crossing||acro||suit.moment||suit.throne?0:1)
+  const chestRoll=(heavy?.064:.038)*Math.cos(phase-.33)*gaitDrive
+  const strideTwist=(heavy?.055:.092)*Math.sin(phase-.18)*gaitDrive
+  const inhale=relax*(.76*breath+.24*Math.sin(time*3.1+index))
+  const brace=grounded*(suit.gait?.brake||0)
+  const settle=grounded*impact*(heavy?.22:.15)
+  // Shift over the supporting leg before lifting the other foot on a pivot.
+  const pivot=(suit.gait?.pivot||0)*grounded
+  const load=((heavy?.063:.039)*Math.min(1,speed/1.78)*(1-air)+.05*pivot)*Math.cos(phase-.23)-.056*lead
   weightShift+=(load+relax*(.027+.019*sway)-weightShift)*(1-Math.exp(-15*d))
   const recoil=-inertia*(heavy?.37:.28)
-  turn('chest',mix(0,pitch+.015*breath)-lean+curl-.24*punch+.44*recoil-stance,mix(1,twist)+.16*lead+relax*(.11+.04*sway)-skill.side*.46*punch-bank*(.27*pull-.36*exchange),mix(2,.043*amp*Math.cos(phase))+(flying?suit.bank:suit.gait ? .21*lead : -turnLean*.2)-bank*(.28*pull-.23*exchange)-.038*relax*sway,w)
-  turn('head',mix(3,-pitch*.73+.019*breath)-curl*.74+lean*.62+stance*.74-.26*recoil,.38*lead-.095*relax-twist*.76+idle*.073*Math.sin(time*.85),mix(4,0),w)
+  turn('chest',
+   mix(0,pitch+.022*inhale)-settle-lean+curl-.24*punch+.44*recoil-stance,
+   mix(1,twist)+strideTwist+.16*lead+relax*(.11+.04*sway)-skill.side*.46*punch-bank*(.27*pull-.36*exchange),
+   mix(2,.043*amp*Math.cos(phase))+chestRoll+(flying?suit.bank:suit.gait ? .21*lead : -turnLean*.2)-bank*(.28*pull-.23*exchange)-.038*relax*sway,w)
+  turn('head',
+   mix(3,-pitch*.73-.012*inhale)+settle*.63-curl*.74+lean*.62+stance*.74-.26*recoil,
+   .44*lead-.095*relax-twist*.76-strideTwist*.76+relax*.073*Math.sin(time*.85),
+   mix(4,0)-.73*chestRoll-.09*lead,first?1:1-Math.exp(-24*d))
   if(bones.cape)turn('cape',.09+.28*amp+.48*air+.085*wind+.043*Math.sin(time*4),.035*Math.sin(time*2)-turnLean*.26,0,w)
   // Track fast stance changes closely, then soften the last step.
   const striding=suit.gait&&!air&&!active&&!windup&&!acro&&!inStreet&&!crossing&&!suit.moment&&!suit.throne
@@ -494,12 +534,14 @@ function prepareMotion(root,bones,index,height){
    }
    upper+=relax*(sign*.15-.12+.045*Math.sin(time*1.8+sign))-.14*inertia
    fore+=relax*(.18-sign*.09+.04*breath)
+   // Let the wrist trail the elbow and spread the arms slightly under braking.
+   const follow=.12*gaitDrive*Math.cos(t-.45)-.1*brace+.034*inhale
    const j=right?12:5
    // Keep bulky armour clear of the ribcage, even when the performer
    // crossed their elbow in front of the torso.
    const outward=sign*mix(j+1,sign*spread)
    const clearance=heavy?.26:index===4?.16:.09
-   const abduction=sign*Math.max(clearance,outward)
+   const abduction=sign*(Math.max(clearance,outward)+.035*inhale+.075*brace)
    if(agile){
     const casting=reaching&&right===!!reaching.hand
     const pulling=swinging&&right===!!webSide
@@ -512,7 +554,7 @@ function prepareMotion(root,bones,index,height){
     const smooth=first?1:1-Math.exp(-(swinging?15:18)*d)
     turn(side+'Arm',shoulder,sign*inward,sign*sweep,smooth,11*d)
     turn(side+'Elbow',flex,0,-sign*.04,smooth,12*d)
-    turn(side+'Hand',casting?.41:pulling?.14:climbing?.38:-.07,0,0,smooth)
+    turn(side+'Hand',casting?.41:pulling?.14:climbing?.38:-.07+follow,0,0,smooth)
    }else if(heavy&&punch>0&&sign===skill.side){
     turn(side+'Arm',.24+1.45*punch,0,sign*.22,w)
     turn(side+'Elbow',1.18-punch,0,0,w)
@@ -527,7 +569,7 @@ function prepareMotion(root,bones,index,height){
     const swingScale=carry?.48:heavy?.83:1
     turn(side+'Arm',mix(j,upper)*swingScale,sign*.095*amp,abduction,w)
     turn(side+'Elbow',Math.min(carry?1.04:heavy?1.42:1.86,mix(j+2,fore)),0,-sign*.07,w)
-    turn(side+'Hand',index===1&&suit.jumping?.93:index===2&&suit.jumping?.57:wrist,0,0,w)
+    turn(side+'Hand',index===1&&suit.jumping?.93:index===2&&suit.jumping?.57:wrist+(carry?0:follow),0,0,w)
    }
    const tuck=pull*(sign===bank?-.39+.48*exchange:.51-.47*exchange)+.23*drive
    const stagger=relax*sign*(agile?.19:heavy?.105:.085)
@@ -536,7 +578,8 @@ function prepareMotion(root,bones,index,height){
    turn(side+'Knee',mix(j+5,shin)-Math.max(0,tuck)*.81-2*flex,0,0,legBlend)
    const footPitch=flying?-.24+.13*suit.pace:-(thigh+shin)*.79-.22*bend
    // The source toe points down at rest, while the game boots rest flat.
-   turn(side+'Foot',mix(j+6,footPitch+.32)-.32+flex-stagger,0,0,legBlend)
+   const stepping=pivot*Math.max(0,Math.cos(t))
+   turn(side+'Foot',mix(j+6,footPitch+.32)-.32+flex-stagger-.14*stepping,.27*lead*stepping,0,legBlend)
   }
   if(agile&&acro){
    const {kind,t}=acro,roll=kind==='roll',spin=kind!=='leap'
@@ -608,6 +651,7 @@ function prepareMotion(root,bones,index,height){
   // Let the loaded legs finish extending during the first frames off the floor.
   if(suit.jumping&&vy>0)groundY*=Math.exp(-14*d)
   root.position.y=pivotLift+groundY*(suit.jumping&&vy>0?1:1-air)
+  supportStep(d,speed,striding&&!climbing&&!suit.jumping&&suit.landed>.2&&Math.abs(turnLean)<.48)
   // Aim the wrist after the captured torso twist. Limit the correction
   // when the anchor passes behind the shoulder during release.
   if(agile){
