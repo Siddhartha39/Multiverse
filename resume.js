@@ -76,7 +76,7 @@ function resumeMenu(){
 }
 function chapterView(j){
  popup(worlds[j][1],'<h2>'+worlds[j][2]+'</h2>'+chapters[j].map(entryView).join('')+((j===0||j===5)?draftForm:'')+downloadCV+
- '<button class="cta" onclick="'+(i===j?'box.close()':'fly('+j+')')+'">'+(i===j?'Resume':'Explore')+' '+worlds[j][1]+' →</button><button onclick="portfolio()">Portfolio index</button>')
+ '<button class="cta" onclick="'+(i===j?'box.close()':'exploreChapter('+j+')')+'">'+(i===j?'Resume':'Explore')+' '+worlds[j][1]+' →</button><button onclick="portfolio()">Portfolio index</button>')
 }
 function showMap(){
  reset()

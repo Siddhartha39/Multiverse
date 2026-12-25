@@ -45,7 +45,7 @@ In Ember City, use **Q** to start or release a continuous swing and **E** to zip
 ## Loading and performance
 
 - The opening percentage covers startup scripts and curtain preparation. Model downloads report byte progress when the server supplies a usable content length. World assets can continue loading after Start.
-- Tap **Click to start** to enable music. Phones prioritize the opening track and request world metadata when the menu appears. Touching a card starts buffering its song. Mobile browsers decide how much audio they preload. Data Saver defers world tracks until selection. Only the intro, Ember City, Arc Forge and Solar Crown have tracks configured.
+- Tap **Click to start** to enable music. Phones begin buffering the Doctor Strange and Hulk tracks during the opening. Skipping the intro enables music for the first world selection. Touching a card starts buffering its song. Mobile browsers decide how much audio they preload. Data Saver defers world tracks until selection. All five hero worlds have music. Mirror Rift uses Christine & Stephen and Verdant Core uses Come and Get Your Love. The web copies omit embedded cover art and preserve the original audio. Nevermore remains quiet.
 - Gameplay reuses a staged GLB when available. Lightweight models support fallback rendering and the secret character. Mobile and runtime variants live under `models/`.
 - The follow camera eases into turns and jumps and pulls back during sprints. The system’s reduced-motion setting disables the extra sprint zoom. Open [the performance view](http://127.0.0.1:5501/?stats) to inspect frame rate, draw calls and triangle count in a world.
 

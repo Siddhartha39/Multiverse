@@ -57,8 +57,8 @@ const introTrack='music/The Avengers Ringtone.mp3'
 const worldTracks=[
  'music/Post Malone, Swae Lee - Sunflower (Spider-Man Into the Spider-Verse).mp3',
  'music/Legends Never Die  Avengers Endgame.mp3',
- null, // Doctor Strange (add song path here)
- null, // Hulk (add song path here)
+ 'music/strange.mp3', // Christine & Stephen
+ 'music/hulk.mp3', // Come and Get Your Love
  'music/SIENNA SPIRO - The End Of The World (From “Avengers Doomsday”).mp3',
  null  // Vesper (add song path here)
 ]
@@ -70,6 +70,7 @@ function bufferTrack(src,mode='auto'){
  if(!track){
   track=new Audio()
   track.preload=mode;track.src=encodeURI(src)
+  if(mode==='auto')track.load()
   audioCache.set(src,track)
  }else if(mode==='auto'&&track.preload!=='auto'){
   track.preload='auto'
@@ -77,10 +78,27 @@ function bufferTrack(src,mode='auto'){
  }
  return track
 }
-// Prepare local media while the opening is visible. Data saver only
-// requests the selected world. Playback still requires a user gesture.
+// Use the opening animation to buffer the two small, artwork-free tracks.
+function warmHeroSongs(){
+ if(saveBytes)return
+ bufferTrack(worldTracks[2])
+ bufferTrack(worldTracks[3])
+}
 function prepareWorldAudio(){
- if(!saveBytes)for(const src of worldTracks)bufferTrack(src,'metadata')
+ if(saveBytes)return
+ warmHeroSongs()
+ for(const src of worldTracks)bufferTrack(src,'metadata')
+ // Warm visible choices before a tap without fetching the whole carousel.
+ if(!compactDevice||typeof IntersectionObserver==='undefined')return
+ const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(entry.intersectionRatio<.55)continue
+   observer.unobserve(entry.target)
+   if(i<0&&on)bufferTrack(worldTracks[Number(entry.target.dataset.world)])
+  }
+ },{root:cards,rootMargin:'0px 90px',threshold:.55})
+ for(const button of cards.children)observer.observe(button)
+ setTimeout(()=>observer.disconnect(),30000)
 }
 if(!compactDevice)prepareWorldAudio()
 
@@ -110,7 +128,10 @@ function stopMusic(){
  bgmSrc=''
 }
 
-audio.onclick=()=>{ac??=new AudioContext();on=!on;sound.setAttribute('d',on?'M16 7q5 5 0 10M19 4q8 8 0 16':'m16 9 6 6m0-6-6 6');if(bgm){bgm.muted=!on;if(on&&bgm.paused)bgm.play().catch(()=>{})}tone(440)}
+function setSound(enabled){on=enabled;sound.setAttribute('d',on?'M16 7q5 5 0 10M19 4q8 8 0 16':'m16 9 6 6m0-6-6 6')
+ if(bgm){bgm.muted=!on;if(on&&bgm.paused)bgm.play().catch(()=>{})}
+}
+audio.onclick=()=>{setSound(!on);ac??=new AudioContext();tone(440)}
 
 function openSettings(){
  reset()
@@ -131,7 +152,7 @@ settings.onclick=openSettings
 
 function render(){
  count.innerHTML='<b>'+done.size+' / 5</b> cleared'
- cards.innerHTML=worlds.slice(0,done.size===5?6:5).map(([n,t,s,col],j)=>'<button style="--img:url('+j+'.webp);--c:'+col+'" onpointerdown="bufferTrack(worldTracks['+j+'])" onclick="chooseWorld('+j+',this)"><canvas class="seat" aria-hidden="true" width="160" height="160"></canvas><div><small>'+roster[j]+' / '+n+(done.has(j)?' ✓':'')+'</small>'+t+'</div></button>').join('')
+ cards.innerHTML=worlds.slice(0,done.size===5?6:5).map(([n,t,s,col],j)=>'<button data-world="'+j+'" style="--img:url('+j+'.webp);--c:'+col+'" onpointerenter="if(!compactDevice)bufferTrack(worldTracks['+j+'])" onpointerdown="bufferTrack(worldTracks['+j+'])" onfocus="bufferTrack(worldTracks['+j+'])" onclick="chooseWorld('+j+',this)"><canvas class="seat" aria-hidden="true" width="160" height="160"></canvas><div><small>'+roster[j]+' / '+n+'</small>'+t+'</div>'+(done.has(j)?'<span class="cleared" aria-label="Cleared">✓</span>':'')+'</button>').join('')
 }
 render()
 
@@ -354,6 +375,11 @@ function showWorldControls(j){
 }
 // Give the media pipeline a turn before synchronous world generation.
 let choosingWorld=false
+function exploreChapter(index){
+ if(i>=0)return fly(index)
+ box.close()
+ chooseWorld(index)
+}
 function chooseWorld(index,card){
  if(choosingWorld||heroReturn||cardJump||i>=0)return
  const launch=()=>card?jumpFromCard(index,card):fly(index)

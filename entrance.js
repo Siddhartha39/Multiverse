@@ -60,16 +60,16 @@ function createEntrance(){
  }
  function open(){
   if(!ready||started!==null)return
-  on=true
-  sound.setAttribute('d','M16 7q5 5 0 10M19 4q8 8 0 16')
+  setSound(true)
   playMusic(introTrack,true)
+  if(compactDevice)warmHeroSongs()
   try{ac??=new AudioContext();ac.resume?.().catch(()=>{})}catch{}
   if(reduced||!panels.length)return end()
   stageCast()
   started=performance.now();introOverlay.classList.add('opening')
   enterBtn.disabled=true
  }
- skip.onclick=end
+ skip.onclick=()=>{if(started===null)setSound(true);end()}
  for(const button of clicks)button.onclick=open
  for(const tag of ['header','main','footer'])document.querySelector(tag).inert=true
  function fallback(){

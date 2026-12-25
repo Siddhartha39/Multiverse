@@ -150,7 +150,7 @@ const orbit=(()=>{
    fragmentShader:`varying vec3 tint;void main(){vec2 uv=gl_PointCoord-.5;float d=length(uv);float core=1.-smoothstep(.08,.5,d);float cross=exp(-abs(uv.x)*18.)*exp(-abs(uv.y)*4.)+exp(-abs(uv.y)*18.)*exp(-abs(uv.x)*4.);gl_FragColor=vec4(tint,core+cross*.25*(tint.g));}` })))
 
   sun=group(space)
-  halo(sun,2.4,'1.,.42,.1',1.25)
+  halo(sun,3.15,'1.,.38,.095',1.35)
   halo(sun,.62,'1.,.86,.55',2.1)
   star=halo(sun,2.9,'1.,.68,.32',1.5);star.scale.y=.016
   mesh(sun,new T.SphereGeometry(.088,24,14),new T.MeshBasicMaterial({color:0xfff6e3}))
@@ -298,10 +298,10 @@ const orbit=(()=>{
   render.setSize(w,h,false)
   cam.aspect=aspect;cam.updateProjectionMatrix()
   const r=compact?Math.min(2.03,aspect*3.39):Math.min(2.57,aspect*2.16)
-  giant.rotation.x=compact?.39:.23
+  giant.rotation.x=compact?.36:.255
   rings.rotation.set(giant.rotation.x-Math.PI/2,0,.34,'ZXY')
   axis.set(0,0,1).applyQuaternion(rings.quaternion)
-  centerPlanet.set((compact?.118:.19)*10*aspect,compact?2.56:1.07,0)
+  centerPlanet.set((compact?.155:.205)*10*aspect,compact?2.52:1.22,0)
   giant.position.copy(centerPlanet);rings.position.copy(centerPlanet)
   giant.scale.setScalar(r);rings.scale.setScalar(r)
   sun.position.copy(centerPlanet).addScaledVector(light,r*1.08)
