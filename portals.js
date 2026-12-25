@@ -276,7 +276,7 @@ function renderWindow(gate,d){
   gate.disc.visible=false
   return
  }
- if(!crossing&&gfxQuality==='low'&&gate.buffer&&range>7&&time-gate.lastRender<1/18)return
+ if(!crossing&&gfxQuality==='low'&&gate.buffer&&range>7&&time-gate.lastRender<1/(compactDevice&&range>12?10:18))return
  // Defer construction of the *next* distant gate until the handoff is over.
  if(!gate.remote&&!crossing&&range>14&&typeof requestIdleCallback==='function'){
   gate.disc.visible=false
@@ -320,7 +320,7 @@ function renderWindow(gate,d){
  const quality=(crossing||range<6?1:range<11?.72:range<19?.42:.22)*(gfxQuality==='low'&&!crossing?.74:1)
  const width=Math.max(1,Math.round(w*ratio*quality)),height=Math.max(1,Math.round(h*ratio*quality))
  if(!gate.buffer){
-  const hdr=renderer.extensions?.has('EXT_color_buffer_float')
+  const hdr=!compactDevice&&renderer.extensions?.has('EXT_color_buffer_float')
   gate.buffer=new T.WebGLRenderTarget(width,height,{type:hdr?T.HalfFloatType:T.UnsignedByteType})
   gate.disc.material.uniforms.remote.value=gate.buffer.texture
  }else gate.buffer.setSize(width,height)

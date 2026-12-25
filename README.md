@@ -40,12 +40,12 @@ Open [the portfolio](http://127.0.0.1:5501/) in a WebGL-capable browser. If you 
 | N / V | Switch time of day / cycle weather |
 | Escape | Exit the current interaction or return to the cards |
 
-In Ember City, use **Q** to start or release a continuous swing and **E** to zip to a roof. In Arc Forge, use **Q** to fly, **C** to descend and **Shift** to boost. On touchscreens, move with the joystick, drag to look around and use the on-screen actions.
+In Ember City, use **Q** to start or release a continuous swing and **E** to zip to a roof. In Arc Forge, use **Q** to fly, **C** to descend and **Shift** to boost. On touchscreens, move with the left joystick and drag the view with a second finger. Push past the joystick rim to sprint or boost in flight. Release to brake.
 
 ## Loading and performance
 
 - The opening percentage covers startup scripts and curtain preparation. Model downloads report byte progress when the server supplies a usable content length. World assets can continue loading after Start.
-- Tap **Click to start** to enable music. Mobile browsers decide how much audio they preload. Data Saver defers world tracks until selection. Only the intro, Ember City, Arc Forge and Solar Crown have tracks configured.
+- Tap **Click to start** to enable music. Phones prioritize the opening track and request world metadata when the menu appears. Touching a card starts buffering its song. Mobile browsers decide how much audio they preload. Data Saver defers world tracks until selection. Only the intro, Ember City, Arc Forge and Solar Crown have tracks configured.
 - Gameplay reuses a staged GLB when available. Lightweight models support fallback rendering and the secret character. Mobile and runtime variants live under `models/`.
 - The follow camera eases into turns and jumps and pulls back during sprints. The system’s reduced-motion setting disables the extra sprint zoom. Open [the performance view](http://127.0.0.1:5501/?stats) to inspect frame rate, draw calls and triangle count in a world.
 

@@ -74,7 +74,7 @@ function flightMotion(d,p,input){
  const climb=Number(!!(keys[' ']||suit.up))-Number(!!(keys.c||suit.down))
  if(climb>0)suit.landing=false
  suit.alt=suit.landing?rooftop:T.MathUtils.clamp(suit.alt+climb*11*d,.45,29)
- const boost=keys.shift,cruise=suit.landing?4:boost?24:14
+ const cruise=suit.landing?4:keys.shift?24:14+10*stickBoost
  const speed=velocity.length(),accel=input.lengthSq()?4.3:5.6
  velocity.lerp(input.clone().multiplyScalar(cruise),1-Math.exp(-accel*d))
  // Ease off the outward component before the edge of the playable district.

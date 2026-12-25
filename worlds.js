@@ -250,9 +250,12 @@ function landscape(prop,stone,dark,glow){
   const map=document.createElement('canvas');map.width=map.height=512
   const q=map.getContext('2d')
   q.fillStyle='#cfcfcf';q.fillRect(0,0,512,512)
+  // Keep the same seed progression for buildings and collision volumes.
   for(let j=0;j<42000;j++){
-   q.fillStyle=rand()<.5?'#0000001e':'#ffffff1e'
-   q.fillRect(rand()*512,rand()*512,rand()*3+1,rand()*2+1)
+   const darkGrain=rand()<.5,x=rand()*512,y=rand()*512,dx=rand()*3+1,dy=rand()*2+1
+   if(compactDevice&&j%5)continue
+   q.fillStyle=darkGrain?'#0000001e':'#ffffff1e'
+   q.fillRect(x,y,dx,dy)
   }
   q.strokeStyle='#1519298a';q.lineWidth=2
   if(i===0){
@@ -1195,14 +1198,18 @@ function verdantGorge(prop,rand,bark,leaf,fern,night){
    for(let k=0;k<26000;k++){
     const x=rand()*n,y=rand()*n,r=rand()**9*(k<2500?23:3)+.5
     q.fillStyle=['#18181232','#bda57820','#35432736','#90874f26'][k%4]
-    q.beginPath();q.ellipse(x,y,r,r*.55,rand()*pi,0,2*pi);q.fill()
+    const angle=rand()*pi
+    if(compactDevice&&k%4)continue
+    q.beginPath();q.ellipse(x,y,r,r*.55,angle,0,2*pi);q.fill()
    }
   })
   // A second, finer scale of grit breaks up the soil at foot level.
   const soilCanvas=soil.image,detail=soilCanvas.getContext('2d')
   for(let k=0;k<39000;k++){
+   const x=rand()*soilCanvas.width,y=rand()*soilCanvas.height,dx=1+rand()
+   if(compactDevice&&k%5)continue
    detail.fillStyle=k%2?'#100d0773':'#c3ac7654'
-   detail.fillRect(rand()*512,rand()*512,1+rand(),1)
+   detail.fillRect(x,y,dx,1)
   }
   soil.anisotropy=4
   const floor=ground.material
@@ -1405,8 +1412,10 @@ function finishArchitecture(prop,stone,dark,silver,warm,night){
  const grit=makeWorldTex(256,1,(q,n)=>{
   q.fillStyle='#dadada';q.fillRect(0,0,n,n)
   for(let j=0;j<16000;j++){
+   const x=random()*n,y=random()*n,dx=1+random()*3,dy=.5+random()
+   if(compactDevice&&j%5)continue
    q.fillStyle=j%2?'#1b212536':'#fffafa47'
-   q.fillRect(random()*n,random()*n,1+random()*3,.5+random())
+   q.fillRect(x,y,dx,dy)
   }
   for(let j=0;j<180;j++){
    q.fillStyle='#20232d19';q.fillRect(random()*n,random()*n,4+random()*26,.67)

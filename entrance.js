@@ -45,6 +45,7 @@ function createEntrance(){
   if(closed)return
   closed=true;controller.abort()
   introActive=false;introOverlay.hidden=true
+  if(compactDevice)prepareWorldAudio()
   if(view.parentNode===introOverlay)fx.before(view)
   releaseCurtain()
   arrivals?.dispose()
@@ -216,7 +217,7 @@ function createEntrance(){
    width=w;height=h;half=2.1*w/h;scale=Math.min(1.09,half/1.19)
    duration=Math.max(2.1,Math.min(4.8,(half+.18)/(1.17*scale)))
    camera.left=-half;camera.right=half;camera.updateProjectionMatrix()
-   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt((compactDevice?440000:1450000)/(w*h))))
+   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt((compactDevice?310000:1450000)/(w*h))))
    renderer.setSize(w,h,false)
   }
   const t=pullClock

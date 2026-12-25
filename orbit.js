@@ -294,7 +294,7 @@ const orbit=(()=>{
  }
  function layout(){
   width=w;height=h;aspect=w/h;compact=aspect<.8
-  render.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt((gfxQuality==='low'?510000:1360000)/(w*h))))
+  render.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt((gfxQuality==='low'?290000:1360000)/(w*h))))
   render.setSize(w,h,false)
   cam.aspect=aspect;cam.updateProjectionMatrix()
   const r=compact?Math.min(2.03,aspect*3.39):Math.min(2.57,aspect*2.16)
@@ -309,7 +309,14 @@ const orbit=(()=>{
   earth.rotation.z=-.12;earth.rotation.order='ZXY'
   moon.scale.setScalar(compact?.21:.39)
  }
+ let pendingTime=0
  function draw(d){
+  // The background shares GPU time with the live card and portal animations.
+  if(compactDevice&&ready&&width===w&&height===h){
+   pendingTime+=d
+   if(pendingTime<.032)return
+   d=pendingTime;pendingTime=0
+  }
   if(!ready)init()
   if(!render)return
   const resized=w!==width||h!==height

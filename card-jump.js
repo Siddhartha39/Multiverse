@@ -65,7 +65,7 @@ function jumpFromCard(index,button){
  const overlay=new T.Scene(),frame=group(overlay)
  const gate=makePortal(0,0,0,index,1,false,frame)
  gate.pool.visible=false;gate.glow.visible=false
- const targetBuffer=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType})
+ const targetBuffer=new T.WebGLRenderTarget(1,1,{type:!compactDevice&&renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType})
  gate.buffer=targetBuffer
  gate.disc.material.uniforms.remote.value=targetBuffer.texture
  overlay.add(new T.HemisphereLight(0xfff8f3,0xa6b7cf,2.1))
@@ -222,7 +222,8 @@ function jumpFromCard(index,button){
   gate.root.scale.setScalar(Math.max(.0001,radius*units*depth))
   gate.root.visible=radius>1
   if(zoom<1){
-   targetBuffer.setSize(view.width,view.height)
+   const scale=compactDevice?.74:1
+   targetBuffer.setSize(Math.round(view.width*scale),Math.round(view.height*scale))
    renderer.setRenderTarget(targetBuffer)
    try{renderer.render(S,C)}finally{renderer.setRenderTarget(null)}
    renderer.render(overlay,C)

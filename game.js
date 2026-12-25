@@ -71,12 +71,18 @@ function bufferTrack(src,mode='auto'){
   track=new Audio()
   track.preload=mode;track.src=encodeURI(src)
   audioCache.set(src,track)
- }else if(mode==='auto'&&track.preload!=='auto')track.preload='auto'
+ }else if(mode==='auto'&&track.preload!=='auto'){
+  track.preload='auto'
+  if(track.readyState<2&&track.paused&&track.networkState!==2)track.load()
+ }
  return track
 }
 // Prepare local media while the opening is visible. Data saver only
 // requests the selected world. Playback still requires a user gesture.
-if(!saveBytes)for(const src of worldTracks)bufferTrack(src,compactDevice?'auto':'metadata')
+function prepareWorldAudio(){
+ if(!saveBytes)for(const src of worldTracks)bufferTrack(src,'metadata')
+}
+if(!compactDevice)prepareWorldAudio()
 
 function playMusic(src,loop=true){
  if(!src){stopMusic();return}
@@ -86,7 +92,18 @@ function playMusic(src,loop=true){
  bgm=bufferTrack(src)
  if(bgm.currentTime>0)bgm.currentTime=0
  bgm.loop=loop;bgm.volume=.55;bgm.muted=!on
- if(on)bgm.play().catch(()=>{})
+ if(on){
+  const selected=bgm
+  return selected.play().catch(error=>{
+   if(bgm!==selected||!on||error.name!=='NotAllowedError')return
+   // Some mobile browsers require a new gesture for each media element.
+   const retry=()=>{
+    document.removeEventListener('pointerup',retry,true)
+    if(bgm===selected&&on&&selected.paused)selected.play().catch(()=>{})
+   }
+   document.addEventListener('pointerup',retry,true)
+  })
+ }
 }
 function stopMusic(){
  if(bgm){bgm.pause();bgm.currentTime=0;bgm=null}
@@ -114,7 +131,7 @@ settings.onclick=openSettings
 
 function render(){
  count.innerHTML='<b>'+done.size+' / 5</b> cleared'
- cards.innerHTML=worlds.slice(0,done.size===5?6:5).map(([n,t,s,col],j)=>'<button style="--img:url('+j+'.webp);--c:'+col+'" onpointerdown="bufferTrack(worldTracks['+j+'])" onclick="jumpFromCard('+j+',this)"><canvas class="seat" aria-hidden="true" width="160" height="160"></canvas><div><small>'+roster[j]+' / '+n+(done.has(j)?' ✓':'')+'</small>'+t+'</div></button>').join('')
+ cards.innerHTML=worlds.slice(0,done.size===5?6:5).map(([n,t,s,col],j)=>'<button style="--img:url('+j+'.webp);--c:'+col+'" onpointerdown="bufferTrack(worldTracks['+j+'])" onclick="chooseWorld('+j+',this)"><canvas class="seat" aria-hidden="true" width="160" height="160"></canvas><div><small>'+roster[j]+' / '+n+(done.has(j)?' ✓':'')+'</small>'+t+'</div></button>').join('')
 }
 render()
 
@@ -221,8 +238,8 @@ function build(preview=false){
 
 let view=document.createElement('canvas');view.id='view';fx.before(view)
 function fit(){inspectDirty=true;resize();if(!C)return;ratio=Math.min(ratio,Math.sqrt(pixelBudget()/(w*h)));C.aspect=w/h;C.updateProjectionMatrix();if(!renderer.cpu)renderer.outputColorSpace=T.SRGBColorSpace;renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)}
-onresize=fit
-function reset(){moveX=moveZ=0;drag=null;knob.style.transform='';for(let k in keys)keys[k]=false}
+onresize=()=>{reset();fit()}
+function reset(){releaseStick();drag=null;lookX=lookY=0;gyroLast=null;if(typeof suit!=='undefined'&&suit)suit.up=suit.down=false;for(let k in keys)keys[k]=false}
 let heroReturn=null
 function returnToCards(after){
  if(heroReturn||i<0)return
@@ -272,8 +289,8 @@ function returnToCards(after){
  heroReturn.draw(last)
 }
 
-function home(preserveCards=false){
- stopMusic()
+function home(preserveCards=false,keepMusic=false){
+ if(!keepMusic)stopMusic()
  c.clearRect(0,0,w,h)
  inStreet=false;sequence=null;cinema.hidden=true
  releaseWindows()
@@ -307,11 +324,12 @@ function showModel(){
  C.position.copy(focus).addScaledVector(V(-Math.sin(inspectYaw)*Math.cos(inspectPitch),Math.sin(inspectPitch),Math.cos(inspectYaw)*Math.cos(inspectPitch)),distance)
  C.fov=39;C.updateProjectionMatrix();C.lookAt(focus);renderWindows(0);renderer.render(S,C)
 }
-function pixelBudget(){return gfxQuality==='low'?420000:gfxQuality==='medium'?950000:1650000}
+function pixelBudget(){return compactDevice&&gfxQuality==='low'?310000:gfxQuality==='low'?420000:gfxQuality==='medium'?950000:1650000}
 function fly(j,street=false,fromCard=false){
- if(typeof seatLoop!=="undefined")seatLoop.stop()
- home(fromCard);inStreet=street;meterTime=last;meterFrames=0
+ // Start playback in the tap handler before disposing the previous scene.
  playMusic(worldTracks[j])
+ if(typeof seatLoop!=="undefined")seatLoop.stop()
+ home(fromCard,true);stableWindows=0;inStreet=street;meterTime=last;meterFrames=0
  if(!renderer){if(view.getContext('webgl2',{alpha:true,antialias:false})||view.getContext('webgl',{alpha:true,antialias:false}))renderer=new T.WebGLRenderer({canvas:view,alpha:true,antialias:false,powerPreference:'high-performance'});else renderer=new CPU(view)}
  acro=null;resetSwing();roofZip.hidden=j!==0;windup=impact=turnLean=castAge=0;smashing=false;fxRig=null
  intro=matchMedia("(prefers-reduced-motion: reduce)").matches?0:1;i=j;score=run=vy=active=cool=dir=perf=frames=shakeTime=mjolnirThrow=0;velocity.set(0,0,0);yaw=0;pitch=.17;dir=-yaw;target=null
@@ -334,7 +352,24 @@ function showWorldControls(j){
  cast.textContent=powers[i];hud.innerHTML=roster[i]+" • "+worlds[i][1]+'<button id="progress" onclick="showMap()"></button><small>'+tips[i]+' · X '+skillNames[i]+'</small>'
  refreshProgress();tone(240)
 }
-start.onclick=()=>fly(0)
+// Give the media pipeline a turn before synchronous world generation.
+let choosingWorld=false
+function chooseWorld(index,card){
+ if(choosingWorld||heroReturn||cardJump||i>=0)return
+ const launch=()=>card?jumpFromCard(index,card):fly(index)
+ if(!compactDevice||!on||!worldTracks[index])return launch()
+ choosingWorld=true
+ const ready=playMusic(worldTracks[index])
+ const enter=()=>{
+  choosingWorld=false
+  if(i<0&&!box.open&&!heroReturn)launch()
+  else if(i<0)stopMusic()
+ }
+ // Never hold up the controls waiting for a slow stream.
+ Promise.race([ready,new Promise(resolve=>setTimeout(resolve,180))]).then(enter)
+}
+start.onpointerdown=()=>bufferTrack(worldTracks[0])
+start.onclick=()=>chooseWorld(0)
 fightBtn.onclick=sceneBack.onclick=switchFight
 scenePlay.onclick=()=>sequence?.replay()
 sceneSlow.onclick=()=>{
@@ -418,7 +453,7 @@ function steerStride(input,speed,d){
  return gait
 }
 function strideSpeed(){
- return keys.shift?9.2:keys.c?1.78:5.55
+ return keys.shift?9.2:keys.c?1.78:5.55+3.65*stickBoost
 }
 // Keep turns local to the skeleton so the chase camera and collider stay upright.
 let acro=null
@@ -438,7 +473,7 @@ function takeoff(){
  if(i===0){
   if(climbing){velocity.copy(wallNormal).multiplyScalar(8);climbing=false}
   else if(!active&&avatar.position.y>rooftop+.05)return
-  beginAcro(keys.shift&&velocity.length()>5?'flip':'leap',.82)
+  beginAcro((keys.shift||stickBoost>.6)&&velocity.length()>5?'flip':'leap',.82)
   releaseWeb();vy=Math.max(vy,8.5);tone(320);return
  }
  if(i>=0&&avatar.position.y<=rooftop+.08&&vy<=0){
@@ -580,6 +615,7 @@ function onGyro(e){
   window.gyroParallax={x:T.MathUtils.clamp(g/35,-1,1),y:T.MathUtils.clamp((b-45)/35,-1,1)}
   return
  }
+ if(drag||suit?.moment||suit?.throne||box.open){gyroLast=null;return}
  if(!gyroLast){gyroLast={a,b};return}
  let da=a-gyroLast.a
  if(da>180)da-=360;if(da<-180)da+=360
@@ -588,7 +624,7 @@ function onGyro(e){
  if(examining){
   inspectDirty=true;inspectYaw-=da*.012;inspectPitch=T.MathUtils.clamp(inspectPitch-db*.008,-.4,.65)
  }else{
-  yaw-=da*.014;pitch=T.MathUtils.clamp(pitch-db*.01,.05,1.15)
+  if(Math.abs(da)<35&&Math.abs(db)<35){lookX-=da*.014;lookY-=db*.01}
  }
 }
 async function toggleGyro(){
@@ -611,26 +647,73 @@ async function toggleGyro(){
 }
 gyrobtn.onclick=toggleGyro
 
-view.onpointerdown=e=>{if(inStreet||suit?.throne||suit?.moment)return;drag=[e.clientX,e.clientY,e.pointerId];view.setPointerCapture(e.pointerId)}
-view.onpointermove=e=>{if(!drag||drag[2]!==e.pointerId)return
- if(examining){
-  inspectDirty=true;inspectYaw+=(e.clientX-drag[0])*.009
-  inspectPitch=T.MathUtils.clamp(inspectPitch+(e.clientY-drag[1])*.007,-.45,.65)
-  drag=[e.clientX,e.clientY,e.pointerId];return
- }
- yaw+=(e.clientX-drag[0])*.006;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag[1])*.005,.05,1.15);drag=[e.clientX,e.clientY,e.pointerId]}
-view.onlostpointercapture=()=>drag=null
-function joystick(e){
- const r=stick.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2
- const distance=Math.hypot(a,b)
- const pressure=T.MathUtils.clamp((distance-3)/33,0,1)/Math.max(1,distance)
- moveX=a*pressure;moveZ=-b*pressure
- knob.style.transform='translate('+36*moveX+'px,'+(-36*moveZ)+'px)'
+// Keep the look finger independent of movement and power buttons.
+let lookX=0,lookY=0,stickPointer=null,stickRect,stickX=0,stickZ=0,stickBoost=0,targetBoost=0
+view.onpointerdown=e=>{
+ if(drag||inStreet||cardJump||suit?.throne||suit?.moment)return
+ drag=[e.clientX,e.clientY,e.pointerId]
+ view.setPointerCapture(e.pointerId)
 }
-let stickPointer=null
-stick.onpointerdown=e=>{if(stickPointer!==null)return;stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
-stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))joystick(e)}
-stick.onlostpointercapture=()=>{stickPointer=null;moveX=moveZ=0;knob.style.transform=''}
+view.onpointermove=e=>{
+ if(!drag||drag[2]!==e.pointerId)return
+ const dx=e.clientX-drag[0],dy=e.clientY-drag[1]
+ drag[0]=e.clientX;drag[1]=e.clientY
+ if(examining){
+  inspectDirty=true;inspectYaw+=dx*.009
+  inspectPitch=T.MathUtils.clamp(inspectPitch+dy*.007,-.45,.65)
+ }else if(e.pointerType==='touch'){
+  const gain=T.MathUtils.clamp(2.55/u,.004,.0075)
+  lookX=T.MathUtils.clamp(lookX+dx*gain,-.86,.86)
+  lookY=T.MathUtils.clamp(lookY+dy*gain*.68,-.46,.46)
+ }else{
+  yaw+=dx*.006;pitch=T.MathUtils.clamp(pitch+dy*.005,.05,1.15)
+ }
+}
+view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
+ if(drag?.[2]!==e.pointerId)return
+ drag=null
+ if(e.type==='pointercancel')lookX=lookY=0
+}
+function joystick(e){
+ const r=stickRect,a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2
+ const distance=Math.hypot(a,b),radius=r.width*.39
+ const strength=T.MathUtils.clamp((distance/radius-.10)/.90,0,1)
+ const pressure=strength*(.65+.35*strength)/Math.max(1,distance)
+ stickX=a*pressure;stickZ=-b*pressure
+ // Drag past the rim to sprint without sacrificing a second finger.
+ targetBoost=T.MathUtils.smoothstep(distance/radius,1.07,1.58)
+ knob.style.transform='translate3d('+radius*stickX+'px,'+(-radius*stickZ)+'px,0)'
+}
+function releaseStick(){
+ stickPointer=stickRect=null
+ moveX=moveZ=stickX=stickZ=stickBoost=targetBoost=0
+ knob.style.transform=''
+}
+stick.onpointerdown=e=>{
+ if(stickPointer!==null)return
+ stickPointer=e.pointerId;stickRect=stick.getBoundingClientRect()
+ stick.setPointerCapture(e.pointerId);joystick(e)
+}
+stick.onpointermove=e=>{if(stickPointer===e.pointerId)joystick(e)}
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
+ if(stickPointer===e.pointerId)releaseStick()
+}
+function updateTouch(d){
+ if(stickPointer!==null){
+  const gain=1-Math.exp(-32*d)
+  moveX+=(stickX-moveX)*gain;moveZ+=(stickZ-moveZ)*gain
+  stickBoost+=(targetBoost-stickBoost)*(1-Math.exp(-14*d))
+ }
+ if(lookX||lookY){
+  const gain=1-Math.exp(-(drag?33:42)*d)
+  const dx=T.MathUtils.clamp(lookX*gain,-10*d,10*d)
+  yaw+=dx;lookX-=dx
+  pitch=T.MathUtils.clamp(pitch+lookY*gain,.05,1.15)
+  lookY*=1-gain
+  if(Math.abs(lookX)<.0001)lookX=0
+  if(Math.abs(lookY)<.0001)lookY=0
+ }
+}
 
 // Keep the aiming point and boom independent. A change of heading should
 // sweep around the character without pulling the camera through their back.
@@ -668,6 +751,7 @@ function followTravel(p,speed,air,d){
 function tick(d){
  if(suit.moment)return momentFrame(d)
  if(suit.throne)return royalFrame(d)
+ updateTouch(d)
  const prevX=avatar.position.x,prevZ=avatar.position.z
  let p=avatar.position,k=keys,A=moveX+!!(k.d||k.arrowright)-!!(k.a||k.arrowleft),B=moveZ+!!(k.w||k.arrowup)-!!(k.s||k.arrowdown),sin=Math.sin(yaw),cos=Math.cos(yaw),v=V(A*cos+B*sin,0,A*sin-B*cos).clampLength(0,1)
  cool=Math.max(0,cool-d);active=Math.max(0,active-d);shakeTime=Math.max(0,shakeTime-d)
@@ -933,15 +1017,17 @@ function tick(d){
 
  if(!nearStation?.isPortal&&!tracing()){
  const portraitScreen=w<=760&&h>w
- const mr=Math.min(52,u*.085),mx=portraitScreen?w*.05+mr:w*.95-mr
- const my=portraitScreen?h*.94-147-mr:h*.29+mr
+ const shortScreen=h<=600&&w>h
+ const mr=Math.min(52,u*.085),mx=portraitScreen?w*.05+mr:shortScreen?w*.45:w*.95-mr
+ const my=portraitScreen?h*.94-147-mr:shortScreen?h*.94-mr:h*.29+mr
  const stop=stations[S.userData.route]
- if(!nearStation&&stop){
+ if(!nearStation&&stop&&(!shortScreen||w>=560)){
   const meters=Math.round(Math.hypot(stop.x-p.x,stop.y-p.y,stop.z-p.z))
   const angle=Math.atan2(stop.x-p.x,p.z-stop.z)-yaw
-  const width=Math.min(217,w*.51)
+  const width=shortScreen?Math.min(200,mx-mr-w*.04-116):Math.min(217,w*.51)
   c.save()
-  c.translate(portraitScreen?w*.05:w*.95-width,my+mr+7)
+  if(shortScreen)c.translate(mx-mr-width-8,my-14)
+  else c.translate(portraitScreen?w*.05:w*.95-width,my+mr+7)
   c.fillStyle='#050c17e8';c.fillRect(0,0,width,29)
   c.fillStyle='white';c.textAlign='left';c.font='bold 12px monospace'
   c.fillText(stop.title+' · '+meters+' m',27,19,width-34)
@@ -970,13 +1056,17 @@ function tick(d){
  }
  // Short windows respond to slow devices without reallocating the canvas every frame.
  if(!renderer.cpu&&d>0){
-  perf+=d;frames++
+  perf+=frameSeconds||d;frames++
   if(perf>.95){
    const fps=frames/perf
-   if(fps<46&&ratio>.67){
-    ratio=Math.max(.67,ratio*(fps<32?.75:.88))
-    renderer.setPixelRatio(ratio)
-   }
+   const floor=Math.min(compactDevice?.62:.67,Math.sqrt(pixelBudget()/(w*h)))
+   const cap=Math.min(compactDevice?1.12:1.5,devicePixelRatio,Math.sqrt(pixelBudget()/(w*h)))
+   let next=ratio
+   if(fps<44&&ratio>floor)next=Math.max(floor,ratio*(fps<30?.78:.89))
+   if(compactDevice&&fps>56&&ratio<cap){
+    if(++stableWindows>=4){next=Math.min(cap,ratio+.06);stableWindows=0}
+   }else stableWindows=0
+   if(next!==ratio){ratio=next;renderer.setPixelRatio(ratio)}
    perf=frames=0
   }
  }
@@ -991,7 +1081,9 @@ if(frameMeter){
 }
 let meterTime=0,meterFrames=0
 
-function frame(t){requestAnimationFrame(frame);let d=Math.min(.05,(t-last)/1000);last=t;if(box.open||document.hidden||(i>=0&&examining&&!inspectDirty))return;time+=d
+let frameSeconds=0,stableWindows=0
+function frame(t){requestAnimationFrame(frame);frameSeconds=Math.min(.1,(t-last)/1000);let d=Math.min(.05,frameSeconds);last=t;if(box.open||document.hidden||(i>=0&&examining&&!inspectDirty))return;time+=d
+if(choosingWorld)return
 if(introActive){
  if(introOverlay.classList.contains('opening'))orbit.draw(d)
  entrance?.draw(t);return
