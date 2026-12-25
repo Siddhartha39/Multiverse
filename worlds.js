@@ -1,10 +1,56 @@
 let trafficCars=[],pedestrians=[],envAnim=[],destructibles=[],stations=[],trafficLights=[],portalGate=null
 
+// Two concentric banks share a seamless texture baked from a sunlit 3D density field.
+function solarClouds(night){
+ const map=new T.TextureLoader().load('crown-clouds.png')
+ map.colorSpace=T.SRGBColorSpace
+ map.wrapS=T.RepeatWrapping
+ map.repeat.x=2
+ for(const [radius,height,base,angle,opacity,speed] of [
+  [92,64,9,1.7,.87,.0016],[79,49,-3,.28,.98,.0038]
+ ]){
+  const material=new T.MeshBasicMaterial({map,side:T.BackSide,transparent:true,
+   color:night?0x7585b0:0xffffff,opacity:night?opacity*.68:opacity,
+   fog:false,depthWrite:false,toneMapped:false})
+  const bank=mesh(S,new T.CylinderGeometry(radius,radius,height,96,1,true),material,0,base+height/2,0)
+  bank.rotation.y=angle
+  bank.renderOrder=radius===92?-4:-3
+  envAnim.push({type:'clouds',o:bank,speed})
+ }
+}
+
+// One enamel panel per octagonal face, including bevels and hammered gold borders.
+function solarInlay(stone){
+ if(renderer.cpu)return stone
+ const map=makeWorldTex(512,1,(q,n)=>{
+  q.scale(n/512,n/512)
+  q.fillStyle='#dbceb2';q.fillRect(0,0,512,512)
+  for(let j=0;j<8;j++){
+   q.save();q.translate(j*64,0)
+   const metal=q.createLinearGradient(6,0,58,0)
+   ;['#7a4218','#ffdf8d','#b27226','#ffe9a3','#92531c'].forEach((c,k)=>metal.addColorStop(k/4,c))
+   q.fillStyle=metal;q.fillRect(6,0,52,512)
+   q.fillStyle='#112939';q.fillRect(11,0,42,512)
+   q.strokeStyle=metal;q.lineWidth=3
+   for(const y of [114,256,398]){
+    q.beginPath()
+    q.moveTo(32,y-78);q.lineTo(50,y);q.lineTo(32,y+78);q.lineTo(14,y);q.closePath();q.stroke()
+    q.fillStyle=metal;q.beginPath()
+    q.moveTo(32,y-30);q.lineTo(41,y);q.lineTo(32,y+30);q.lineTo(23,y);q.fill()
+    q.fillStyle='#86dcf2';q.fillRect(29,y-7,6,14)
+   }
+   q.restore()
+  }
+ })
+ map.anisotropy=4
+ return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.015,roughness:.36,metalness:.38})
+}
+
 function buildSky(){
  const night=[true,true,true,false,false,true][i]
  const useNight=timeMode==='night'?true:timeMode==='day'?false:night
  const skyTop=useNight?[0x070d1c,0x05101e,0x0e0620,0x11241c,0x1b2338,0x06040b][i]:[0x4b79a1,0x2b4c6f,0x3f2b63,0x67a387,0x82b3d9,0x3c3448][i]
- const skyBot=useNight?[0x192338,0x132b42,0x2e1747,0x2d503e,0x5e4934,0x1d1424][i]:[0xd99b78,0x7ab0cc,0x9b72cf,0xc2e0c4,0xf8d9a6,0x6e5b78][i]
+ const skyBot=useNight?[0x192338,0x132b42,0x2e1747,0x2d503e,0x5e4934,0x1d1424][i]:[0xd99b78,0x7ab0cc,0x9b72cf,0xc2e0c4,0xffebca,0x6e5b78][i]
  S.background=new T.Color(skyBot)
  if(!renderer.cpu){
   const c=document.createElement('canvas');c.width=4;c.height=256
@@ -14,24 +60,27 @@ function buildSky(){
   g.addColorStop(1,'#'+skyBot.toString(16).padStart(6,'0'))
   q.fillStyle=g;q.fillRect(0,0,4,256)
   backdrop(useNight)
-  // A seamless layer of high cloud above the panorama, lit from the horizon.
-  const vapour=document.createElement('canvas');vapour.width=1024;vapour.height=256
-  const sky=vapour.getContext('2d')
-  for(let n=0;n<75;n++){
-   const x=n*391%1024,y=87+Math.sin(n*1.47)*54+26*Math.cos(n*.81)
-   const r=42+22*Math.cos(n*2.41)
-   for(const shift of [-1024,0,1024]){
-    if(x+shift<-r*2||x+shift>1024+r*2)continue
-    sky.save();sky.translate(x+shift,y);sky.scale(1.85,.43)
-    const g=sky.createRadialGradient(0,0,0,0,0,r)
-    g.addColorStop(0,useNight?'#a6c9f523':i===4?'#42496768':'#fff8e84a')
-    g.addColorStop(1,'#ffffff00');sky.fillStyle=g;sky.fillRect(-r,-r,r*2,r*2);sky.restore()
+  if(i===4)solarClouds(useNight)
+  else{
+   // A seamless layer of high cloud above the panorama, lit from the horizon.
+   const vapour=document.createElement('canvas');vapour.width=1024;vapour.height=256
+   const sky=vapour.getContext('2d')
+   for(let n=0;n<75;n++){
+    const x=n*391%1024,y=87+Math.sin(n*1.47)*54+26*Math.cos(n*.81)
+    const r=42+22*Math.cos(n*2.41)
+    for(const shift of [-1024,0,1024]){
+     if(x+shift<-r*2||x+shift>1024+r*2)continue
+     sky.save();sky.translate(x+shift,y);sky.scale(1.85,.43)
+     const g=sky.createRadialGradient(0,0,0,0,0,r)
+     g.addColorStop(0,useNight?'#a6c9f523':'#fff8e84a')
+     g.addColorStop(1,'#ffffff00');sky.fillStyle=g;sky.fillRect(-r,-r,r*2,r*2);sky.restore()
+    }
    }
+   const clouds=new T.CanvasTexture(vapour);clouds.colorSpace=T.SRGBColorSpace
+   const band=mesh(S,new T.CylinderGeometry(96,96,96,64,1,true),new T.MeshBasicMaterial({map:clouds,transparent:true,depthWrite:false,side:T.BackSide,fog:false}),0,46,0)
+   band.renderOrder=-6
+   envAnim.push({type:'clouds',o:band})
   }
-  const clouds=new T.CanvasTexture(vapour);clouds.colorSpace=T.SRGBColorSpace
-  const band=mesh(S,new T.CylinderGeometry(96,96,96,64,1,true),new T.MeshBasicMaterial({map:clouds,transparent:true,depthWrite:false,side:T.BackSide,fog:false}),0,46,0)
-  band.renderOrder=-6
-  envAnim.push({type:'clouds',o:band})
   const skyTex=new T.CanvasTexture(c);skyTex.colorSpace=T.SRGBColorSpace
   mesh(S,new T.SphereGeometry(140,24,16),new T.MeshBasicMaterial({map:skyTex,side:T.BackSide,fog:false}))
   const orbCol=useNight?0xeef6ff:0xfff1c9
@@ -46,7 +95,7 @@ function buildSky(){
    S.add(new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(starPos,3)),new T.PointsMaterial({color:0xffffff,size:.45,fog:false})))
   }
  }
- const fogCol=useNight?[0x131b2c,0x10273b,0x1e1b32,0x335344,0x4c3c2d,0x191221][i]:[0x8f746d,0x4a738f,0x7e5ab0,0x89b49a,0xe6c38d,0x523c54][i]
+ const fogCol=useNight?[0x131b2c,0x10273b,0x1e1b32,0x335344,0x4c3c2d,0x191221][i]:[0x8f746d,0x4a738f,0x7e5ab0,0x89b49a,0xb8cee0,0x523c54][i]
  S.fog=new T.FogExp2(fogCol,[.014,.019,.019,.024,.016,.026][i])
  return useNight
 }
@@ -346,6 +395,8 @@ function landscape(prop,stone,dark,glow){
     emissiveIntensity:useNight?.76:.16,roughness:.36,metalness:.32}))
   }
  }
+ const enamel=i===4?solarInlay(stone):null
+ const crownGold=i===4?mat(0xcb9039,.72):null
  // Outer horizon ring per world
  for(let n=0;n<(gfxQuality==="low"?36:72);n++){
   let a=n*2.4,r=44+rand()*34,x=r*Math.sin(a),z=r*Math.cos(a),h=6+rand()*26
@@ -371,7 +422,15 @@ function landscape(prop,stone,dark,glow){
     prop(4,i===5?dark:k%2?leaf:fern,x,h*.38+k*h*.105,z,radius*1.6,h*.46,radius*1.6,a+k,.08*Math.sin(a))
    }
   }
-  if(i===4)prop(1,stone,x,-4,z,12,h,12,a,.18)
+  if(i===4&&n%2===0){
+   // Keep the sky open between distant, stepped watchtowers.
+   const top=h*.63,w=3.2+h*.083
+   pillar(enamel,x,top/2-2,z,w,top+4)
+   pillar(stone,x,top-.8,z,w*1.09,1.65)
+   for(const y of [top-1.6,top])pillar(crownGold,x,y,z,w*1.18,.32)
+   prop(4,crownGold,x,top+w*.62,z,w,w*1.27,w)
+   pillar(warm,x,top+w*1.3,z,.17,1.8)
+  }
  }
 
  // Dimensional Multiverse Portal at north edge of each world
@@ -716,9 +775,11 @@ function landscape(prop,stone,dark,glow){
    if(k%8===4||k===0)continue
    let a=k*pi/12,x=16*Math.sin(a),z=16*Math.cos(a)
    obstacles.push([x,z,1.31,10])
-   pillar(stone,x,5,z,1.45,10)
+   pillar(enamel,x,5,z,1.45,10)
+   for(const y of [1.05,8.95])pillar(gold,x,y,z,1.95,.25)
    for(let y of [.45,9.55]){pillar(dark,x,y,z,2.15,.9);pillar(warm,x,y+.11,z,2.21,.12)}
-   box(stone,x,10.5,z,4.4,1,2.3,-a)
+   box(stone,x,10.5,z,4.4,1,2.3,a)
+   box(gold,x,10.95,z,4.46,.14,2.36,a)
    if(k%4===0&&k!==12){
     let bx=13*Math.sin(a),bz=13*Math.cos(a)
     pillar(dark,bx,.6,bz,.7,1.2)
@@ -751,7 +812,7 @@ function landscape(prop,stone,dark,glow){
  }
  resumeLandmarks(prop,stone,dark,silver,warm,glow)
  buildMoment(prop,dark,silver)
- finishArchitecture(prop,stone,dark,silver,warm,useNight)
+ finishArchitecture(prop,stone,dark,silver,warm,useNight,enamel)
  // Repeated architectural details share the existing instance batches.
  if(!renderer.cpu){
   const brass=mat(0xba8844,.76),steel=mat(0x465364,.67)
@@ -801,9 +862,9 @@ function landscape(prop,stone,dark,glow){
     if(k%8===4||k===0)continue
     const a=k*pi/12,x=16*Math.sin(a),z=16*Math.cos(a)
     for(let y of [1.19,1.32,8.7,8.82])pillar(brass,x,y,z,1.88,.09)
-    for(let t=0;t<12;t++){
-     const b=t*pi/6
-     pillar(stone,x+.715*Math.cos(b),5,z+.715*Math.sin(b),.16,7.35)
+    for(let t=0;t<8;t++){
+     const b=t*pi/4
+     pillar(brass,x+.74*Math.cos(b),5,z+.74*Math.sin(b),.095,7.35)
     }
    }
   }else if(i===5){
@@ -1405,7 +1466,7 @@ function updateWeb(){
 }
 // Fine surface wear is shared by the prop batches within one world.
 // Keep the texture seed separate from the level layout.
-function finishArchitecture(prop,stone,dark,silver,warm,night){
+function finishArchitecture(prop,stone,dark,silver,warm,night,enamel){
  if(renderer.cpu||i===3)return
  let seed=912+i
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -1541,7 +1602,7 @@ function finishArchitecture(prop,stone,dark,silver,warm,night){
   // A terraced citadel above the falls and paired galleries.
   for(let k=-5;k<=5;k++){
    const x=k*5.4,h=36-Math.abs(k)*4.3+(k%2?3:0),z=-43+Math.abs(k)*1.5
-   post(stone,x,h/2,z,5,h)
+   post(enamel,x,h/2,z,5,h)
    for(let level=2;level<h;level+=3.3)post(alloy,x,level,z,5.2,.25)
    for(let n=0;n<12;n++){
     const a=n*pi/6
@@ -1552,7 +1613,7 @@ function finishArchitecture(prop,stone,dark,silver,warm,night){
   }
   for(let s of [-1,1])for(let k=0;k<6;k++){
    const x=s*(3+k*4.4)
-   post(stone,x,6,-24,1.36,12)
+   post(enamel,x,6,-24,1.36,12)
    obstacles.push([x,-24,1.02,12])
    for(const h of [.5,11.6])post(trim,x,h,-24,1.84,.65)
    box(stone,x,12.5,-24,4.45,1,1.7)

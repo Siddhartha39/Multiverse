@@ -8,6 +8,7 @@ const worlds=[
 ],c=fx.getContext('2d'),keys={},done=new Set(),link=(url,name)=>'<a target="_blank" rel="noopener" href="https://github.com/Siddhartha39/'+url+'">'+name+' ↗</a> '
 try{JSON.parse(localStorage.mv039||'[]').forEach(i=>done.add(i))}catch{}
 let w,h,u,x=0,y=0,tx=0,ty=0,i=-1,z,score,gx,gy,last=0,ac,on=false,flash=0,msg='',time=0
+const defaultWeather=['rain','snow','petals','rain','petals','clear']
 let timeMode='auto',weatherMode='clear',gfxQuality=compactDevice?'low':'medium',thrusters=[],webStrands=[],shockRing=null,weatherDrops=[]
 try{if(!saveBytes&&['low','medium','high'].includes(localStorage.graphics039))gfxQuality=localStorage.graphics039}catch{}
 let shakeTime=0,mjolnirThrow=0,mjolnirMesh=null,nearStation=null
@@ -349,6 +350,8 @@ function pixelBudget(){return compactDevice&&gfxQuality==='low'?310000:gfxQualit
 function fly(j,street=false,fromCard=false){
  // Start playback in the tap handler before disposing the previous scene.
  playMusic(worldTracks[j])
+ // Keep manual weather when rebuilding the same world for lighting or graphics.
+ if(i!==j)setWeather(defaultWeather[j])
  if(typeof seatLoop!=="undefined")seatLoop.stop()
  home(fromCard,true);stableWindows=0;inStreet=street;meterTime=last;meterFrames=0
  if(!renderer){if(view.getContext('webgl2',{alpha:true,antialias:false})||view.getContext('webgl',{alpha:true,antialias:false}))renderer=new T.WebGLRenderer({canvas:view,alpha:true,antialias:false,powerPreference:'high-performance'});else renderer=new CPU(view)}
@@ -413,10 +416,13 @@ function toggleDayNight(){
  cores.forEach((c,idx)=>{if(!savedCores[idx])c.visible=false})
  refreshProgress()
 }
+function setWeather(mode){
+ weatherMode=mode
+ weatherbtn.textContent=mode[0].toUpperCase()+mode.slice(1)
+}
 function cycleWeather(){
  const modes=['clear','rain','snow','petals']
- weatherMode=modes[(modes.indexOf(weatherMode)+1)%modes.length]
- weatherbtn.textContent=weatherMode[0].toUpperCase()+weatherMode.slice(1)
+ setWeather(modes[(modes.indexOf(weatherMode)+1)%modes.length])
 }
 daynight.onclick=toggleDayNight
 weatherbtn.onclick=cycleWeather
@@ -1328,7 +1334,7 @@ function animateLandscape(d,{trafficLights,trafficCars,pedestrians,destructibles
   }
  }
  for(let anim of envAnim){
-  if(anim.type==='clouds')anim.o.rotation.y+=d*.004
+  if(anim.type==='clouds')anim.o.rotation.y+=d*(anim.speed??.004)
   if(anim.type==='drone'){
    anim.o.position.y=anim.baseY+Math.sin(time*2+anim.phase)*.55
    anim.o.position.x=5.9*Math.sin(time*.46+anim.phase)
