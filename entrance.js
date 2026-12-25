@@ -52,6 +52,24 @@ function createEntrance(){
  const approachTime=2.05
  const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
  const skip=document.getElementById('skipIntro')
+ const graphics=document.getElementById('introGraphics')
+ graphics.value=gfxQuality
+ graphics.disabled=false
+ graphics.onchange=()=>{
+  if(closed||started!==null||graphics.value===gfxQuality)return
+  // Retire this load before reusing the canvas. Late results see closed=true.
+  closed=true
+  controller.abort()
+  releaseCurtain()
+  for(const rig of stagedModels.values())disposeObject(rig.root)
+  stagedModels.clear()
+  saveGraphics(graphics.value)
+  enterBtn.disabled=true
+  enterBtn.firstChild.textContent='Loading… '
+  document.getElementById('openingProgress').value=24
+  introOverlay.classList.remove('flat')
+  entrance=createEntrance()
+ }
  const clicks=[enterBtn,document.getElementById('stageTitle')]
  let arrivals=null,curtainReleased=false
  function releaseCurtain(){
@@ -85,7 +103,7 @@ function createEntrance(){
   start.focus({preventScroll:true})
  }
  function open(){
-  if(!ready||started!==null)return
+  if(closed||!ready||started!==null)return
   setSound(true)
   playMusic(introTrack,true)
   if(compactDevice)warmHeroSongs()
@@ -242,7 +260,7 @@ function createEntrance(){
    width=w;height=h;half=2.1*w/h;scale=Math.min(1.09,half/1.19)
    duration=Math.max(2.1,Math.min(4.8,(half+.18)/(1.17*scale)))
    camera.left=-half;camera.right=half;camera.updateProjectionMatrix()
-   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt((compactDevice?310000:1450000)/(w*h))))
+   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt((pixelBudget())/(w*h))))
    renderer.setSize(w,h,false)
   }
   const t=pullClock
@@ -264,12 +282,16 @@ function createEntrance(){
  async function prepare(){
   try{
    if(!view.getContext('webgl2',{alpha:true,antialias:false}))return fallback()
-   renderer=new T.WebGLRenderer({canvas:view,alpha:true,antialias:false,powerPreference:'high-performance'})
+   renderer??=new T.WebGLRenderer({canvas:view,alpha:true,antialias:false,powerPreference:'high-performance'})
    renderer.outputColorSpace=T.SRGBColorSpace
    if(T.ACESFilmicToneMapping){renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12}
    renderer.setClearColor(0,0)
    introOverlay.prepend(view)
-   if(reduced)return fallback()
+   if(reduced){
+    introOverlay.classList.add('flat')
+    await stageCast()
+    return
+   }
    camera.position.z=8
    scene3.add(new T.HemisphereLight(0xfff4ef,0x451218,1.75))
    for(const [x,y,z,col,power] of [[-2.8,4.2,4,0xffe4bd,3.4],[3.6,2.8,3.2,0xdceaff,2.8],[0,3.5,-3.2,0xffb88c,4.2],[0,1.2,2.8,0xff6b4a,1.2]]){
@@ -305,7 +327,7 @@ function createEntrance(){
    for(const {actor} of actors)actor.visible=true
    if(renderer.compile)renderer.compile(scene3,camera)
    await stageCast()
-  }catch(error){console.warn('Static opening',error);fallback()}
+  }catch(error){if(!closed){console.warn('Static opening',error);fallback()}}
  }
  prepare()
  return {draw}

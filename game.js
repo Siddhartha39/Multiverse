@@ -10,7 +10,7 @@ try{JSON.parse(localStorage.mv039||'[]').forEach(i=>done.add(i))}catch{}
 let w,h,u,x=0,y=0,tx=0,ty=0,i=-1,z,score,gx,gy,last=0,ac,on=false,flash=0,msg='',time=0
 const defaultWeather=['rain','snow','petals','rain','petals','clear']
 let timeMode='auto',weatherMode='clear',gfxQuality=compactDevice?'low':'medium',thrusters=[],webStrands=[],shockRing=null,weatherDrops=[]
-try{if(!saveBytes&&['low','medium','high'].includes(localStorage.graphics039))gfxQuality=localStorage.graphics039}catch{}
+try{if(['low','medium','high'].includes(localStorage.graphics039))gfxQuality=localStorage.graphics039}catch{}
 let shakeTime=0,mjolnirThrow=0,mjolnirMesh=null,nearStation=null
 
 function resize(){fx.width=w=innerWidth;fx.height=h=innerHeight;u=Math.min(w,h)}
@@ -144,9 +144,12 @@ function openSettings(){
   '<button onclick="setGfx(\'low\')">Graphics: Low '+(gfxQuality==='low'?'✓':'')+'</button>'+
   '<button onclick="portfolio()">Lightweight Portfolio Mode →</button>')
 }
-function setGfx(q){
+function saveGraphics(q){
  gfxQuality=q
  try{localStorage.graphics039=q}catch{}
+}
+function setGfx(q){
+ saveGraphics(q)
  if(i>=0){let cur=i;fly(cur,inStreet)}else openSettings()
 }
 settings.onclick=openSettings
@@ -360,7 +363,7 @@ function fly(j,street=false,fromCard=false){
  inspectModel(false);document.body.style.setProperty('--world',worlds[i][3]);scene.style.backgroundImage='url('+i+'.webp)';hud.hidden=false;ironhud.hidden=i!==1
  build()
  const maxPix=pixelBudget()
- ratio=Math.min(compactDevice?1.12:1.5,devicePixelRatio,Math.sqrt(maxPix/(w*h)));fit();C.position.set(-1.35,1.55,-2.32);C.lookAt(0,1.24,0)
+ ratio=Math.min(compactDevice&&gfxQuality!=='high'?1.12:1.5,devicePixelRatio,Math.sqrt(maxPix/(w*h)));fit();C.position.set(-1.35,1.55,-2.32);C.lookAt(0,1.24,0)
  if(inStreet){
   document.body.className='play cinematic'
   hud.hidden=ironhud.hidden=true;cinema.hidden=false
@@ -1097,7 +1100,7 @@ function tick(d){
   if(perf>.95){
    const fps=frames/perf
    const floor=Math.min(compactDevice?.62:.67,Math.sqrt(pixelBudget()/(w*h)))
-   const cap=Math.min(compactDevice?1.12:1.5,devicePixelRatio,Math.sqrt(pixelBudget()/(w*h)))
+   const cap=Math.min(compactDevice&&gfxQuality!=='high'?1.12:1.5,devicePixelRatio,Math.sqrt(pixelBudget()/(w*h)))
    let next=ratio
    if(fps<44&&ratio>floor)next=Math.max(floor,ratio*(fps<30?.78:.89))
    if(compactDevice&&fps>56&&ratio<cap){

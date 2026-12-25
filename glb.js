@@ -4,8 +4,8 @@ const modelHeights=[1.86,1.96,1.91,2.36,2.07,1.85,1.94,2.04]
 
 async function loadGLB(index,signal,progress){
  const path=modelFiles[index]+'.glb'
- // Both layouts use the same meshes. Only retry alternate files on failure.
- const roots=index>=6?['models/mobile/','models/']:
+ // High prefers the original meshes, including both curtain actors.
+ const roots=gfxQuality==='high'?['models/']:index>=6?['models/mobile/','models/']:
   index===4?['models/']:[index===0||index===3?'models/runtime/':'models/','models/mobile/']
  for(const [attempt,root] of roots.entries()){
   const request=new AbortController()
@@ -100,10 +100,11 @@ async function readHeroGLB(index,url,signal,progress,heartbeat){
     try{
      // Bound decoded texture memory on phones without changing geometry or joints.
      const edge=Math.max(image.width,image.height)
-     if(compactDevice&&edge>1024){
+     const limit=gfxQuality==='high'?(compactDevice?2048:Infinity):compactDevice||gfxQuality==='low'?1024:Infinity
+     if(edge>limit){
       const canvas=document.createElement('canvas')
-      canvas.width=Math.max(1,Math.round(image.width*1024/edge))
-      canvas.height=Math.max(1,Math.round(image.height*1024/edge))
+      canvas.width=Math.max(1,Math.round(image.width*limit/edge))
+      canvas.height=Math.max(1,Math.round(image.height*limit/edge))
       const ctx=canvas.getContext('2d')
       if(ctx){ctx.drawImage(image,0,0,canvas.width,canvas.height);tex.image=canvas}
      }

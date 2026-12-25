@@ -154,7 +154,7 @@ function createArrivals(clock,returning=-1){
    measure()
    Object.assign(cam,{left:-w/2,right:w/2,top:h/2,bottom:-h/2})
    cam.updateProjectionMatrix()
-   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt((compactDevice?310000:1300000)/(w*h))))
+   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt((pixelBudget())/(w*h))))
    renderer.setSize(w,h,false)
   }
   const open=s(age,0,solo?.43:.67)*(1-s(age,finalExit+.54,finalExit+1.14))

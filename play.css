@@ -31,7 +31,23 @@ header,#hud,#controls,#ironhud{z-index:2}
 #enterBtn span{font-size:20px;line-height:1}
 #enterBtn:disabled{opacity:.5;cursor:progress}
 #loadPct{min-height:13px;color:inherit;font:11px monospace}
-#skipIntro{position:absolute;right:3%;top:3%;border:0;background:transparent;font-size:10px;color:inherit;padding:7px}
+.introTools{position:absolute;right:3%;top:3%;display:flex;align-items:center;gap:10px}
+.graphicsChoice{display:flex;align-items:center;padding-left:12px;gap:6px;background:#18071299;color:#fff0c9;border:1px solid #fff0c974;border-radius:7px;font:bold 10px monospace;text-transform:uppercase;letter-spacing:1px}
+.graphicsChoice select{font:inherit;text-transform:uppercase;letter-spacing:inherit;color:inherit;background:transparent;border:0;padding:10px 5px;cursor:pointer}
+.graphicsChoice option{color:#fff0c9;background:#31111a}
+.graphicsChoice:focus-within{outline:2px solid #fff0c9;outline-offset:2px}
+.opening .graphicsChoice,.assembling .graphicsChoice{display:none}
+#skipIntro{border:0;background:transparent;font-size:10px;color:inherit;padding:10px 7px}
+@media(max-width:520px){
+ .introTools{top:2%;gap:4px}
+ .graphicsChoice{padding-left:6px;gap:1px;font-size:9px}
+ #skipIntro{font-size:9px;letter-spacing:.6px;padding:11px 4px}
+}
+@media(max-width:390px){
+ .graphicsChoice span{display:none}
+ .graphicsChoice:before{content:"⚙";font-size:15px}
+ #introOverlay #quickCV{padding:10px 6px;letter-spacing:.6px}
+}
 .opening .introActions{opacity:0;pointer-events:none}
 #introOverlay.flat.opening{display:none}
 @media(max-aspect-ratio:3/4){.titleHalf{padding-top:17vh}.titleHalf strong{transform:scaleY(1.48)}.titleHalf em{margin-top:4vh;font-size:6vw}.introActions{bottom:6%}}
