@@ -940,7 +940,7 @@ function resolveBuildings(p,v,d,startY,allowWallClimb){
   active=0
   if(allowWallClimb&&v.dot(wallNormal)<-.4){
    climbing=true;vy=5.4;p.y=startY+vy*d
-   dir=Math.atan2(wallNormal.x,wallNormal.z)
+   dir+=signedTurn(dir,Math.atan2(wallNormal.x,wallNormal.z))*(1-Math.exp(-22*d))
    if(p.y>=b.height){p.addScaledVector(wallNormal,-.91);rooftop=p.y=b.height;climbing=false;vy=0;impact=.55}
   }
  }
@@ -1024,7 +1024,8 @@ function cityMotion(p,v,d){
    // Air steering can redirect a web launch without adding sprint speed every frame.
    const limit=active?23:Math.max(strideSpeed(),velocity.length()*Math.exp(-.24*dt))
    velocity.multiplyScalar(Math.exp(-.24*dt)).addScaledVector(v,10*dt).clampLength(0,limit)
-  }else velocity.lerp(v.clone().multiplyScalar(strideSpeed()),1-Math.exp(-13*dt))
+  }else if(!climbing&&!active)groundDrive(v,dt,strideSpeed())
+  else velocity.lerp(v.clone().multiplyScalar(strideSpeed()),1-Math.exp(-13*dt))
   vy-=20*dt;p.addScaledVector(velocity,dt);p.y+=vy*dt
   resolveBuildings(p,v,dt,startY,true)
   if(!active){swing.next=null;swing.turn=null}
@@ -1035,7 +1036,7 @@ function cityCamera(focus,offset,p,d){
  // Smooth the aim and camera offset separately so changing hands does
  // not restart the zoom or cause a second delayed jump in the view.
  const speed=velocity.length(),inFlight=!!active
- const amount=inFlight?.78+.22*Math.min(1,speed/20):Math.min(1,speed/19)*.77
+ const amount=inFlight?.78+.22*Math.min(1,speed/20):0
  swing.follow+=(amount-swing.follow)*(1-Math.exp(-(inFlight?4.8:3.1)*d))
  if(!swing.look){
   swing.look=focus.clone();swing.lead=V();swing.boom=offset.clone()
@@ -1049,7 +1050,7 @@ function cityCamera(focus,offset,p,d){
  swing.look.lerp(focus,1-Math.exp(-13*d))
  swing.look.y=T.MathUtils.lerp(oldY,focus.y,1-Math.exp(-(13-6*swing.follow)*d))
  focus.copy(swing.look).add(swing.lead)
- offset.multiplyScalar(1.12+swing.follow*.59)
+ offset.multiplyScalar(1+swing.follow*.56)
  offset.y+=swing.follow*.42
  // Rotate the camera boom on an arc so a reversal never crosses the hero.
  const azimuth=Math.atan2(-swing.boom.x,swing.boom.z)
@@ -1059,6 +1060,9 @@ function cityCamera(focus,offset,p,d){
  const radius=T.MathUtils.lerp(Math.hypot(swing.boom.x,swing.boom.z),Math.hypot(offset.x,offset.z),blend)
  swing.boom.set(-Math.sin(angle)*radius,T.MathUtils.lerp(swing.boom.y,offset.y,blend),Math.cos(angle)*radius)
  C.position.copy(focus).add(swing.boom)
+ clipFollowCamera(focus,p,d)
+}
+function clipFollowCamera(focus,p,d){
  const ray=C.position.clone().sub(focus),distance=ray.length()
  if(distance<.01)return
  ray.normalize()
@@ -1075,7 +1079,12 @@ function cityCamera(focus,offset,p,d){
   if(near<far&&near>.05)limit=Math.min(limit,Math.max(.42,near-.15))
  }
  // Lift the camera over the player when a wall shortens the view.
- if(limit<distance)swing.boom.copy(ray).multiplyScalar(limit)
+ if(i===0&&limit<distance)swing.boom.copy(ray).multiplyScalar(limit)
+ if(i!==0){
+  const prior=suit.viewLimit??distance
+  limit=Math.min(limit,prior+Math.max(.7*d,(distance-prior)*(1-Math.exp(-12*d))))
+  suit.viewLimit=limit
+ }
  const lift=Math.max(0,2.35-limit)
  C.position.copy(focus).addScaledVector(ray,limit)
  C.position.y+=lift

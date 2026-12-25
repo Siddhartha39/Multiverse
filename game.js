@@ -63,16 +63,29 @@ const worldTracks=[
  null  // Vesper (add song path here)
 ]
 let bgm=null,bgmSrc=''
-const audioCache=new Map()
+const audioCache=new Map([[introTrack,document.getElementById('openingAudio')]])
+function bufferTrack(src,mode='auto'){
+ if(!src)return
+ let track=audioCache.get(src)
+ if(!track){
+  track=new Audio()
+  track.preload=mode;track.src=encodeURI(src)
+  audioCache.set(src,track)
+ }else if(mode==='auto'&&track.preload!=='auto')track.preload='auto'
+ return track
+}
+// Prepare local media while the opening is visible. Data saver only
+// requests the selected world. Playback still requires a user gesture.
+if(!saveBytes)for(const src of worldTracks)bufferTrack(src,compactDevice?'auto':'metadata')
+
 function playMusic(src,loop=true){
  if(!src){stopMusic();return}
  if(bgmSrc===src&&bgm){bgm.muted=!on;if(on&&bgm.paused)bgm.play().catch(()=>{});return}
  stopMusic()
  bgmSrc=src
- bgm=audioCache.get(src)||new Audio()
- if(!bgm.src){bgm.preload='none';bgm.src=encodeURI(src)}
- audioCache.set(src,bgm)
- bgm.currentTime=0;bgm.loop=loop;bgm.volume=.55;bgm.muted=!on
+ bgm=bufferTrack(src)
+ if(bgm.currentTime>0)bgm.currentTime=0
+ bgm.loop=loop;bgm.volume=.55;bgm.muted=!on
  if(on)bgm.play().catch(()=>{})
 }
 function stopMusic(){
@@ -101,7 +114,7 @@ settings.onclick=openSettings
 
 function render(){
  count.innerHTML='<b>'+done.size+' / 5</b> cleared'
- cards.innerHTML=worlds.slice(0,done.size===5?6:5).map(([n,t,s,col],j)=>'<button style="--img:url('+j+'.webp);--c:'+col+'" onclick="jumpFromCard('+j+',this)"><canvas class="seat" aria-hidden="true" width="160" height="160"></canvas><div><small>'+roster[j]+' / '+n+(done.has(j)?' ✓':'')+'</small>'+t+'</div></button>').join('')
+ cards.innerHTML=worlds.slice(0,done.size===5?6:5).map(([n,t,s,col],j)=>'<button style="--img:url('+j+'.webp);--c:'+col+'" onpointerdown="bufferTrack(worldTracks['+j+'])" onclick="jumpFromCard('+j+',this)"><canvas class="seat" aria-hidden="true" width="160" height="160"></canvas><div><small>'+roster[j]+' / '+n+(done.has(j)?' ✓':'')+'</small>'+t+'</div></button>').join('')
 }
 render()
 
@@ -133,8 +146,13 @@ function taper(p,m,y,top,bot,height,depth=1){let o=mesh(p,new T.CylinderGeometry
 
 function hero(glow,preview){
  avatar=group(S);body=group(avatar,0,1);legs=[];arms=[];scarf=[]
- outfit(glow)
- if(!preview)mountModel(i,avatar)
+ // Portal previews need scenery only. Never construct a disposable hero
+ // beneath a loading GLB, including during the jump off a card.
+ drapery=glbRig=mjolnir=null;thrusters=[];mandalas=[]
+ if(!preview){
+  if(renderer.cpu||!modelFiles[i])outfit(glow)
+  else mountModel(i,avatar)
+ }
  let map=document.createElement('canvas');map.width=map.height=128;let q=map.getContext('2d'),g=q.createRadialGradient(64,64,2,64,64,64);g.addColorStop(0,'#000d');g.addColorStop(1,'#0000');q.fillStyle=g;q.fillRect(0,0,128,128)
  shadow=mesh(S,new T.PlaneGeometry(2,1.3),new T.MeshBasicMaterial({map:new T.CanvasTexture(map),transparent:true,depthWrite:false}));shadow.rotation.x=-pi/2
 }
@@ -343,6 +361,62 @@ daynight.onclick=toggleDayNight
 weatherbtn.onclick=cycleWeather
 
 let webSide=1,windup=0,impact=0,turnLean=0,smashing=false,castAge=0,blinkStart,blinkEnd,fxRig
+// Maximum acceleration, braking and yaw rate in metres/s² and radians/s.
+// The controller owns ordinary ground travel only. Powers keep their physics.
+const gaitProfiles=[
+ {drive:31,brake:42,yaw:13.5}, // Spider-Man
+ {drive:24,brake:34,yaw:10.1}, // Iron Man
+ {drive:26,brake:35,yaw:11.4}, // Strange
+ {drive:19,brake:28,yaw:8.3},  // Hulk
+ {drive:23,brake:32,yaw:9.7},  // Thor
+ {drive:30,brake:39,yaw:12.7}  // Vesper
+]
+function signedTurn(from,to){
+ const angle=to-from
+ return Math.atan2(Math.sin(angle),Math.cos(angle))
+}
+function groundDrive(input,dt,limit){
+ const profile=gaitProfiles[i],speed=velocity.length()
+ const pressure=Math.min(1,input.length())
+ const heading=speed>.01?Math.atan2(-velocity.x,-velocity.z):dir
+ const target=pressure>.01?Math.atan2(-input.x,-input.z):heading
+ const gap=signedTurn(heading,target)
+ const reverse=Math.abs(gap)>2.08&&speed>.45
+ // Brake on the old line for reversals. On corners, shorten the stride
+ // and bend the travel path while the head turns toward the next step.
+ const bend=T.MathUtils.smoothstep(Math.abs(gap),.28,2.08)
+ const nextHeading=reverse?heading:speed<=.45?target:
+  heading+T.MathUtils.clamp(gap,-profile.yaw*dt,profile.yaw*dt)
+ const alignment=T.MathUtils.smoothstep(Math.abs(signedTurn(dir,target)),.65,2.9)
+ const desired=reverse?0:pressure*limit*(1-.29*bend)*(1-.83*alignment)
+ const rate=desired>speed?profile.drive:profile.brake
+ const change=desired-speed
+ const amount=Math.min(rate*dt,Math.abs(change)*(1-Math.exp(-20*dt)))
+ const next=Math.abs(change)<.024?desired:speed+Math.sign(change)*amount
+ velocity.set(-Math.sin(nextHeading)*next,0,-Math.cos(nextHeading)*next)
+}
+function steerStride(input,speed,d){
+ const gait=suit.gait??={spin:0,brake:0,speed:0,pivot:0,plant:0}
+ const profile=gaitProfiles[i]
+ const moving=input.lengthSq()>.0001
+ const desired=moving?Math.atan2(-input.x,-input.z):dir
+ let gap=signedTurn(dir,desired)
+ if(Math.abs(gap)>pi-.025)gap=Math.sign(gait.spin||1)*Math.abs(gap)
+ const rate=profile.yaw*(1-.22*T.MathUtils.smoothstep(speed,3,9))
+ const goal=T.MathUtils.clamp(gap*13,-rate,rate)
+ gait.spin+=(goal-gait.spin)*(1-Math.exp(-26*d))
+ const angle=Math.sign(gap)===Math.sign(gait.spin)?Math.sign(gap)*Math.min(Math.abs(gap),Math.abs(gait.spin)*d):0
+ dir+=angle
+ const turning=angle/Math.max(.001,d*rate)
+ const slowing=T.MathUtils.clamp((gait.speed-speed)/Math.max(.001,d*profile.brake),0,1)
+ // Keep the same leading boot throughout the last braking step.
+ if(slowing>.1&&gait.brake<.08)gait.plant=Math.sin(run)>=0?1:-1
+ gait.speed=speed
+ gait.brake+=(slowing-gait.brake)*(1-Math.exp(-(slowing>gait.brake?18:8)*d))
+ gait.pivot+=(Math.abs(turning)*(1-T.MathUtils.smoothstep(speed,1.7,5))-gait.pivot)*(1-Math.exp(-16*d))
+ turnLean+=(turning*(.38+.62*Math.min(1,speed/5))-turnLean)*(1-Math.exp(-13*d))
+ return gait
+}
 function strideSpeed(){
  return keys.shift?9.2:keys.c?1.78:5.55
 }
@@ -464,6 +538,7 @@ onkeydown=e=>{
  if(typeof cardJump!=="undefined"&&cardJump){if(e.key==="Escape")cardJump.skip=true;return}
  let k=e.key.toLowerCase();if(box.open||i<0)return
  if(crossing)return
+ if(avatar.userData.loading){if(k==='escape'){cardJump&&(cardJump.skip=true);if(!cardJump)home()}return}
  if(suit.moment){
   if(!e.repeat&&(k==='f'||k==='escape'))momentAction()
   return
@@ -545,11 +620,50 @@ view.onpointermove=e=>{if(!drag||drag[2]!==e.pointerId)return
  }
  yaw+=(e.clientX-drag[0])*.006;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag[1])*.005,.05,1.15);drag=[e.clientX,e.clientY,e.pointerId]}
 view.onlostpointercapture=()=>drag=null
-function joystick(e){let r=stick.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2,l=Math.max(36,Math.hypot(a,b));moveX=a/l;moveZ=-b/l;knob.style.transform='translate('+36*moveX+'px,'+36*b/l+'px)'}
+function joystick(e){
+ const r=stick.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2
+ const distance=Math.hypot(a,b)
+ const pressure=T.MathUtils.clamp((distance-3)/33,0,1)/Math.max(1,distance)
+ moveX=a*pressure;moveZ=-b*pressure
+ knob.style.transform='translate('+36*moveX+'px,'+(-36*moveZ)+'px)'
+}
 let stickPointer=null
 stick.onpointerdown=e=>{if(stickPointer!==null)return;stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
 stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))joystick(e)}
 stick.onlostpointercapture=()=>{stickPointer=null;moveX=moveZ=0;knob.style.transform=''}
+
+// Keep the aiming point and boom independent. A change of heading should
+// sweep around the character without pulling the camera through their back.
+function followTravel(p,speed,air,d){
+ const damp=rate=>1-Math.exp(-rate*d)
+ const ease=T.MathUtils.smoothstep
+ const chase=suit.chase??={lead:V(),height:p.y,yaw,pitch,run:0,sprint:0,jump:0,turn:0}
+ const special=(i===0&&active)||(i===1&&suit.power>.08)
+ const reduced=suit.reduced
+ const motion=special||intro>0?0:1
+ const fast=motion*ease(speed,5.6,9.15)
+ chase.run+=(motion*ease(speed,.15,5.55)-chase.run)*damp(7)
+ chase.sprint+=(fast-chase.sprint)*damp(fast>chase.sprint?5.7:4.6)
+ chase.jump+=(air*motion-chase.jump)*damp(7)
+ chase.turn+=((drag||special||reduced?0:turnLean*.098*chase.run)-chase.turn)*damp(8)
+ chase.yaw+=signedTurn(chase.yaw,yaw)*damp(drag?25:15)
+ chase.pitch+=(pitch-chase.pitch)*damp(19)
+ // Never integrate an aim offset into movement input. Predict only a
+ // fraction of a step and damp the impulse at takeoff and landing.
+ const lead=velocity.clone().multiplyScalar(motion*(reduced?.032:.073)).clampLength(0,.71)
+ lead.y=0
+ chase.lead.lerp(lead,damp(8.5))
+ chase.height+=(p.y-chase.height)*damp(reduced||special?25:air?10:13)
+ chase.height=T.MathUtils.clamp(chase.height,p.y-.64,p.y+.46)
+ if(intro>0){chase.height=p.y;chase.yaw=yaw;chase.pitch=pitch}
+ const shoulder=.36*(1-intro)
+ const focus=V(p.x+Math.cos(chase.yaw)*shoulder,chase.height+(i===3?1.43:1.19),
+  p.z+Math.sin(chase.yaw)*shoulder).add(chase.lead)
+ const base=[3.53,3.15,3.25,4.9,4.5,3.15][i]+(w<h?1.15:0)
+ const zoom=reduced?0:.27*chase.run+.46*chase.sprint+.24*chase.jump
+ return {focus,radius:base+zoom,angle:chase.yaw-chase.turn,pitch:chase.pitch,
+  fov:reduced?0:2.2*chase.sprint+.7*chase.jump}
+}
 
 function tick(d){
  if(suit.moment)return momentFrame(d)
@@ -593,7 +707,8 @@ function tick(d){
   else{
    const response=p.y>rooftop+.05?3.2:i===3?7:11
    const brake=active?1:T.MathUtils.lerp([1,.58,.92,.34,.56,.8][i],1,T.MathUtils.smoothstep(suit.landed,0,jumpStyles[i].recover*.64))
-   velocity.lerp(v.multiplyScalar(active&&i===5?37:strideSpeed()*brake),1-Math.exp(-response*d))
+   if(!active&&!windup&&p.y<=rooftop+.02&&!suit.jumping)groundDrive(v,d,strideSpeed()*brake)
+   else velocity.lerp(v.clone().multiplyScalar(active&&i===5?37:strideSpeed()*brake),1-Math.exp(-response*d))
   }
   if(!active&&velocity.length()>18)velocity.multiplyScalar(Math.exp(-7*d))
   p.addScaledVector(velocity,d)
@@ -668,22 +783,25 @@ function tick(d){
  const aiming=target&&((active&&[2,4].includes(i))||mjolnirThrow>0)
  const firing=i===1&&(suit.shot>.08||skill.age<.74)
  const facing=firing?(suit.shot>.08?suit.aim:skill.focus).position.clone().sub(p):aiming?target.position.clone().sub(p):flying&&velocity.length()<.8?V(sin,0,-cos):velocity
- let steer=0
- if(!climbing&&facing.lengthSq()>.04){
-  const delta=Math.atan2(-facing.x,-facing.z)-dir
-  steer=Math.atan2(Math.sin(delta),Math.cos(delta))
+ const onFoot=!air&&!climbing&&!active&&!acro&&!windup&&!suit.jumping&&!aiming&&!firing
+ let gait=null
+ if(onFoot){
+  if(d>0)speed=Math.min(speed,Math.hypot(p.x-prevX,p.z-prevZ)/d)
+  gait=steerStride(v,speed,d)
+ }else{
+  suit.gait=null
+  // At the apex of an avenue turn velocity can briefly point backwards.
+  // Follow the continuous web arc instead of snapping across the shoulder.
+  const steer=i===0&&swing.turn?signedTurn(dir,-yaw):
+   !climbing&&facing.lengthSq()>.04?signedTurn(dir,Math.atan2(-facing.x,-facing.z)):0
   dir+=steer*(1-Math.exp(-(aiming?19:i===3?9:14)*d))
+  turnLean+=(T.MathUtils.clamp(steer,-1,1)*Math.min(speed/5,1)-turnLean)*(1-Math.exp(-9*d))
  }
- turnLean+=(T.MathUtils.clamp(steer,-1,1)*Math.min(speed/5,1)-turnLean)*(1-Math.exp(-9*d))
  avatar.rotation.y=dir
  const previousStep=Math.floor((run+pi*.5)/pi)
- // Stride length follows distance actually covered, including wall contact.
- if(!air&&!climbing&&!active&&!acro&&!windup&&d>0){
-  speed=Math.min(speed,Math.hypot(p.x-prevX,p.z-prevZ)/d)
- }
  const pace=T.MathUtils.smoothstep(speed,1.9,5.7)
- run+=d*(climbing?8:walkingRate(speed))
- performancePose.update(speed,air)
+ run+=d*(climbing?8:Math.max(walkingRate(speed),8*(gait?.pivot||0)))
+ performancePose.update(speed,air,gait)
  let amp=Math.min(1,speed/3.4)*(1-air)
  if(!acro&&suit.landed>.13&&air===0&&speed>.6&&!climbing&&Math.floor((run+pi*.5)/pi)!==previousStep){
   footfall(.42+.5*pace)
@@ -752,8 +870,8 @@ function tick(d){
   ihLock.textContent=flying?'THRUSTERS ENGAGED':'TARGET LOCKED'
  }
 
- let focus=p.clone().add(V(0,i===3?1.43:1.19,0)),radius=(i===3?4.9:i===4?4.5:3.15)+(w<h?1.15:0)+.48*amp
- focus.x+=cos*.36*(1-intro);focus.z+=sin*.36*(1-intro)
+ const cameraMotion=followTravel(p,speed,air,d)
+ const {focus,radius}=cameraMotion
  if(shakeTime>0&&!matchMedia("(prefers-reduced-motion: reduce)").matches)focus.add(V((rand()-.5)*.28,(rand()-.5)*.28,(rand()-.5)*.28))
  if(gfxQuality==='high'){
   // Snap the moving shadow volume to its texel grid to reduce shimmer.
@@ -768,18 +886,21 @@ function tick(d){
   keyLight.position.set(30,54,21+band)
  }
  intro=Math.max(0,intro-d*(drag||speed>.2||air||active?4:.46))
- let orbit=yaw+2.61*intro*intro*(3-2*intro)
- let offset=V(-Math.sin(orbit)*Math.cos(pitch),Math.sin(pitch),Math.cos(orbit)*Math.cos(pitch))
+ let orbit=cameraMotion.angle+2.61*intro*intro*(3-2*intro)
+ const elevation=cameraMotion.pitch
+ const offset=V(-Math.sin(orbit)*Math.cos(elevation),Math.sin(elevation),Math.cos(orbit)*Math.cos(elevation))
  offset.multiplyScalar(radius-.52*intro)
  if(i===2&&drawnGate)portalFraming(focus,offset,p,d)
  if(i===0)cityCamera(focus,offset,p,d)
  else if(i===1)flightCamera(focus,offset,d)
- else if(intro>0)C.position.copy(focus).add(offset)
- else C.position.lerp(focus.clone().add(offset),1-Math.exp(-11*d))
+ else{
+  C.position.copy(focus).add(offset)
+  if(towers.length)clipFollowCamera(focus,p,d)
+ }
  C.lookAt(focus)
  if(i===0)C.rotateZ(swing.roll)
  if(i===1&&!suit.reduced)C.rotateZ(suit.bank*.105*suit.power)
- const fov=i===1?54+suit.power*(5+12*suit.pace):i===0?54+13*swing.follow:active?69:54
+ const fov=54+cameraMotion.fov+(i===1?suit.power*(5+12*suit.pace):i===0?13*swing.follow:active?15:0)
  C.fov+=(fov-C.fov)*(1-Math.exp(-6*d));C.updateProjectionMatrix();renderWindows(d);renderer.render(S,C)
 
  if(weatherMode!=='clear'){
@@ -876,6 +997,7 @@ if(introActive){
  entrance?.draw(t);return
 }
 if(i>=0)c.clearRect(0,0,w,h)
+if(i>=0&&avatar.userData.loading)return
 if(cardJump){cardJump.draw(d);return}
 if(heroReturn){orbit.draw(d);heroReturn.draw(t);return}
 if(i>=0){
@@ -1142,7 +1264,7 @@ function animateLightweightHero(amp,air,flying,speed){
   }
   scarf.forEach((s,n)=>{s.rotation.x=n===0?1.26-.84*Math.min(1,speed/6):.043*Math.sin(time*8-n);s.rotation.y=.11*Math.sin(time*5-n*.6)})
   const mix=performancePose.mix
-  body.rotation.set(mix(0,body.rotation.x),mix(1,body.rotation.y),mix(2,0)-turnLean*.15,'YXZ')
+  body.rotation.set(mix(0,body.rotation.x),mix(1,body.rotation.y),mix(2,0)+(suit.gait ? .16 : -.15)*turnLean,'YXZ')
   for(let n=0;n<2;n++){
    const j=5+n*7,[hip,knee,foot]=legs[n],[arm,elbow]=arms[n]
    arm.rotation.x=mix(j,arm.rotation.x)

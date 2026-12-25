@@ -234,10 +234,19 @@ function resumeLandmarks(prop,stone,dark,silver,warm,glow){
   }
   box(bronze,0,.71,-12.76,1.91,.52,.64)
   box(gold,0,.97,-12.76,1.97,.05,.67)
-  box(ink,0,1,-12.76,1.74,.035,.58)
+  box(ink,0,1.012,-12.76,1.74,.06,.58)
   box(bronze,0,.89,z,2.31,.76,1.65)
   box(gold,0,1.22,z,2.43,.16,1.73)
   box(velvet,0,1.39,z+.08,1.89,.23,1.48)
+  // Inset seat and padded rails inside the ceremonial outer frame.
+  box(velvet,0,2.1,-13.94,1.14,1.26,.64)
+  for(const side of [-1,1]){
+   box(gold,.77*side,1.6,-13.48,.62,.17,.59)
+   box(bronze,.51*side,1.67,-13.48,.17,.32,.72)
+   box(gold,.51*side,1.78,-13.48,.21,.05,.74)
+   box(velvet,.51*side,1.83,-13.48,.19,.065,.71)
+   box(gold,.58*side,2.13,-13.93,.055,1.28,.65)
+  }
   box(gold,0,2.49,z-.74,2.45,3.78,.42)
   box(velvet,0,2.7,z-.49,1.91,2.59,.15)
   for(let k=-6;k<=6;k++){
@@ -322,7 +331,7 @@ function royalFrame(d){
  const walk=rising?s(t,.95,3.1):s(t,0,approach)
  const turn=rising||still?1:s(t,approach*.68,approach+.56)
  const stride=still?0:Math.sin(pi*walk)
- const lean=Math.sin(pi*progress)
+ const lean=Math.sin(pi*progress)*(rising?1.14:.94)
  const angle=(a,b,u)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*u
  dir=angle(angle(r.dir,r.facing,s(t,0,.38)),pi,turn)
  avatar.rotation.y=dir
@@ -354,7 +363,17 @@ function royalFrame(d){
  avatar.updateMatrixWorld(true)
  if(progress>0){
   const pelvis=jointPosition('lHip',()=>legs[0][0].getWorldPosition(V()))
-  p.y+=(1.625-pelvis.y)*progress
+  const settle=rising||still?0:.036*Math.sin(pi*s(t,approach+1.16,approach+1.62))
+  p.y+=(1.625-settle-pelvis.y)*progress
+  avatar.updateMatrixWorld(true)
+  // Brace on the rails as weight transfers to and from the seat.
+  if(glbRig&&progress>.42)for(const side of ['l','r']){
+   const bones=glbRig.bones,sign=side==='l'?1:-1
+   const arm=bones[side+'Arm'],elbow=bones[side+'Elbow'],hand=bones[side+'Hand']
+   if(!arm||!elbow||!hand)continue
+   const goal=hand.getWorldPosition(V()).lerp(V(sign*.51,1.926,-13.035),s(progress,.42,.94))
+   reachJoint(arm,elbow,hand,goal,V(sign*.38,-1,0))
+  }
   avatar.updateMatrixWorld(true)
  }
  r.seated=progress
@@ -391,7 +410,7 @@ function royalFrame(d){
   interact.hidden=false;interact.textContent=compactDevice?'Stand up':'F · Stand up'
  }
  if(rising&&mix>=1){
-  suit.throne=null;document.body.classList.remove('royal')
+  suit.throne=null;document.body.classList.remove('royal');suit.chase=null
   shadow.visible=true;nearStation=null;dir=yaw=pi;pitch=.17;reset()
  }
 }

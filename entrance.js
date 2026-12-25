@@ -5,7 +5,23 @@ function createEntrance(){
  const scene3=new T.Scene(),camera=new T.OrthographicCamera(-3,3,2.1,-2.1,.1,25)
  const controller=new AbortController(),actors=[],panels=[]
  let started=null,enteredAt=null,closed=false,ready=false,lastDraw=-1,width=0,height=0,half=3,scale=1
- let targetPct=0,shownPct=0
+ let targetPct=25,shownPct=24
+ function report(n,label){
+  if(typeof openingProgressAt==='function')openingProgressAt(n,label)
+  else loadPct.textContent=label+' · '+Math.round(n)+'%'
+ }
+ async function stageCast(){
+  // Decode one model at a time after Start, in order of appearance.
+  for(const index of [0,1,2,3,4]){
+   await new Promise(resolve=>requestAnimationFrame(resolve))
+   if(closed)return
+   try{
+    const rig=await loadGLB(index,controller.signal)
+    if(closed){disposeObject(rig.root);return}
+    stagedModels.set(index,rig)
+   }catch(error){if(!closed)console.warn('Opening model unavailable',index,error)}
+  }
+ }
  let walkClock=0,pullClock=0,previousClock=null
  const approachTime=2.05
  const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
@@ -43,8 +59,12 @@ function createEntrance(){
  }
  function open(){
   if(!ready||started!==null)return
-  try{ac??=new AudioContext();on=true;sound.setAttribute('d','M16 7q5 5 0 10M19 4q8 8 0 16');tone(132,.48,'sine',.07);if(typeof playMusic==='function')playMusic(introTrack,true)}catch{}
+  on=true
+  sound.setAttribute('d','M16 7q5 5 0 10M19 4q8 8 0 16')
+  playMusic(introTrack,true)
+  try{ac??=new AudioContext();ac.resume?.().catch(()=>{})}catch{}
   if(reduced||!panels.length)return end()
+  stageCast()
   started=performance.now();introOverlay.classList.add('opening')
   enterBtn.disabled=true
  }
@@ -52,7 +72,7 @@ function createEntrance(){
  for(const button of clicks)button.onclick=open
  for(const tag of ['header','main','footer'])document.querySelector(tag).inert=true
  function fallback(){
-  ready=true;enterBtn.disabled=false;loadPct.textContent='';introOverlay.classList.add('flat')
+  ready=true;enterBtn.disabled=false;report(100,'Ready');introOverlay.classList.add('flat')
  }
  const floor=-1.42
  let duration=3
@@ -123,25 +143,6 @@ function createEntrance(){
   }
   position.needsUpdate=true
  }
- function rotateToward(bone,child,destination){
-  const origin=bone.getWorldPosition(V())
-  const before=child.getWorldPosition(V()).sub(origin).normalize()
-  const after=destination.clone().sub(origin).normalize()
-  const world=bone.getWorldQuaternion(new T.Quaternion())
-  const delta=new T.Quaternion().setFromUnitVectors(before,after)
-  bone.quaternion.copy(bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(delta).multiply(world)).normalize()
- }
- // Analytic two-link solve with the elbow/knee plane fixed by a pole.
- function reach(start,joint,tip,goal,pole){
-  const base=start.getWorldPosition(V()),mid=joint.getWorldPosition(V())
-  const a=base.distanceTo(mid),b=mid.distanceTo(tip.getWorldPosition(V()))
-  const axis=goal.clone().sub(base),d=T.MathUtils.clamp(axis.length(),Math.abs(a-b)+.001,a+b-.001)
-  axis.normalize()
-  const along=(a*a-b*b+d*d)/(2*d)
-  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
-  const hinge=base.addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)))
-  rotateToward(start,joint,hinge);rotateToward(joint,tip,goal)
- }
  function animateActor({actor,rig,side,shadow},t,clock){
   const stepLength=side<0?.345:.39
   const walkDist=4*stepLength*scale
@@ -171,7 +172,7 @@ function createEntrance(){
    const foot=b[letter+'Foot'],flat=foot.getWorldQuaternion(new T.Quaternion())
    const footX=side*scale*(.48+step*stepLength)
    const ankle=V(footX,floor+scale*((side>0?.114:.12)+.075*lift),.74+sign*.15*scale)
-   reach(b[letter+'Hip'],b[letter+'Knee'],foot,ankle,V(-side,0,.28*sign))
+   reachJoint(b[letter+'Hip'],b[letter+'Knee'],foot,ankle,V(-side,0,.28*sign))
    foot.quaternion.copy(foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(flat))
    const wrist=b[letter+'Hand'],y=gripHeight(side,near),z=.74+sign*.195*scale
    const gripBlend=T.MathUtils.smoothstep(walkProg,near?.57:.64,.99)
@@ -180,7 +181,7 @@ function createEntrance(){
    const reachY=swingY+(y-swingY)*gripBlend
    const reachX=side*(posEdge+scale*((side>0?.097:.133)+(1-gripBlend)*.305)+swingX)
    const reachZ=z+(.042*gripBlend-.06*(1-gripBlend))*scale
-   reach(b[letter+'Arm'],b[letter+'Elbow'],wrist,V(reachX,reachY,reachZ),V(side*.24,-1,sign*.48))
+   reachJoint(b[letter+'Arm'],b[letter+'Elbow'],wrist,V(reachX,reachY,reachZ),V(side*.24,-1,sign*.48))
    // Align the knuckles with the cloth as the hand grips the curtain.
    const knuckle=b[letter+'Knuckles']||wrist.children.find(o=>o.name.includes('Middle1'))
    if(knuckle&&gripBlend>0){
@@ -192,9 +193,9 @@ function createEntrance(){
  }
  function draw(clock){
   if(closed)return
-  if(!ready&&targetPct>shownPct){
+  if(started===null&&targetPct>shownPct){
    shownPct=Math.min(targetPct,shownPct+Math.max(.5,(targetPct-shownPct)*.18))
-   loadPct.textContent='Loading Multiverse… '+Math.round(shownPct)+'%'
+   report(shownPct,ready?'Start available':'Loading Multiverse')
   }
   if(arrivals){
    if(arrivals.draw(clock))end()
@@ -250,19 +251,17 @@ function createEntrance(){
     light.position.set(x,y,z);scene3.add(light)
    }
    curtain(-1);curtain(1)
-   targetPct=15;loadPct.textContent='Loading Multiverse… 15%'
-   let loadedCount=0
-   const bump=()=>{
-    loadedCount++
-    targetPct=Math.min(96,15+Math.round(loadedCount/3*81))
+   const actorsLoaded=[0,0]
+   const track=(index,fraction)=>{
+    actorsLoaded[index-6]=fraction
+    targetPct=28+34*(actorsLoaded[0]+actorsLoaded[1])
    }
-   // Never hold the start button for an audio download or a slow actor.
-   bump()
+   track(6,0)
    setTimeout(()=>{
-    if(!ready&&!closed){ready=true;enterBtn.disabled=false;loadPct.textContent='Ready · models streaming'}
+    if(!ready&&!closed){ready=true;enterBtn.disabled=false;report(shownPct,'Start available')}
    },2200)
    const modelsReady=Promise.allSettled([6,7].map(async index=>{
-    const rig=await loadGLB(index,controller.signal)
+    const rig=await loadGLB(index,controller.signal,f=>track(index,.91*f))
     if(closed||curtainReleased||pullClock>0||walkClock>0){disposeObject(rig.root);return}
     const actor=group(scene3)
     actor.add(rig.root)
@@ -272,7 +271,7 @@ function createEntrance(){
      fragmentShader:`varying vec2 p; void main(){gl_FragColor=vec4(.04,0.,.008,.87*(1.-smoothstep(.0,.5,length(p))));}`
     }))
     actors.push({actor,rig,shadow,index,side:index===7?1:-1})
-    bump()
+    track(index,1)
     lastDraw=-1
    }))
    const results=await modelsReady
@@ -282,18 +281,7 @@ function createEntrance(){
    for(const {actor} of actors)actor.visible=true
    if(renderer.compile)renderer.compile(scene3,camera)
    targetPct=100;shownPct=100
-   ready=true;enteredAt=performance.now();enterBtn.disabled=started!==null;loadPct.textContent='Ready · 100%'
-   // Decode the playable cast during the curtain sequence. A slow mesh
-   // can use the procedural skeleton without delaying the procession.
-   if(!compactDevice&&!reduced)for(const index of [1,4,2,0,3]){
-    await new Promise(resolve=>requestAnimationFrame(resolve))
-    if(closed)return
-    try{
-     const rig=await loadGLB(index,controller.signal)
-     if(closed){disposeObject(rig.root);return}
-     stagedModels.set(index,rig)
-    }catch(error){if(!closed)console.warn('Using lightweight entrance actor',index,error)}
-   }
+   ready=true;enteredAt=performance.now();enterBtn.disabled=started!==null;report(100,'Ready')
   }catch(error){console.warn('Static opening',error);fallback()}
  }
  prepare()

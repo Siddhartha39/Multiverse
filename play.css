@@ -121,7 +121,10 @@ main{top:40%}
 /* Keep the original cards behind the transparent WebGL transition. */
 body.launching #view{display:block;z-index:10;pointer-events:auto;touch-action:none}
 body.launching :is(header,main,footer,#scene,#veil){pointer-events:none;opacity:var(--menu-light,1)}
-body.launching :is(#modelStatus,#hud,#ironhud,#controls){display:none!important}
+#openingProgress{display:block;width:min(226px,60vw);height:3px;border:0;border-radius:4px;overflow:hidden;background:#ffffff30;accent-color:#ffdf99}
+#openingProgress::-webkit-progress-bar{background:#ffffff23}
+#openingProgress::-webkit-progress-value{background:linear-gradient(90deg,#e99d50,#ffedc5);transition:width .15s linear}
+body.launching :is(#hud,#ironhud,#controls){display:none!important}
 body.launching .departed .seat{visibility:hidden}
 body.launching .departed:after{opacity:0;transition:opacity .4s}
 body:not(.launching) #cards .seat{pointer-events:auto;cursor:pointer;clip-path:inset(0 12%)}

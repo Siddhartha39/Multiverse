@@ -76,14 +76,18 @@ function jumpFromCard(index,button){
  overlay.add(avatar)
  const effects=portalEffects(index,C)
  const scale=avatar.scale.clone()
- const bones={head:portrait,chest:body}
- for(const [n,side] of ['l','r'].entries()){
-  ;[bones[side+'Hip'],bones[side+'Knee'],bones[side+'Foot']]=legs[n]
-  ;[bones[side+'Arm'],bones[side+'Elbow']]=arms[n]
+ const bones={}
+ function bindFallback(){
+  Object.assign(bones,{head:portrait,chest:body})
+  for(const [n,side] of ['l','r'].entries()){
+   ;[bones[side+'Hip'],bones[side+'Knee'],bones[side+'Foot']]=legs[n]
+   ;[bones[side+'Arm'],bones[side+'Elbow']]=arms[n]
+  }
+  scale.copy(avatar.scale)
  }
  const smallPose=(key,x,y,z)=>bones[key]?.rotation.set(x,y,z,'YXZ')
  const s=T.MathUtils.smoothstep,mix=T.MathUtils.lerp
- let age=0,inside=false,landed=false,wait=0
+ let age=0,inside=false,landed=false
  function through(){
   if(inside)return
   inside=true;S.add(avatar)
@@ -105,14 +109,9 @@ function jumpFromCard(index,button){
   tick(1/60)
  }
  function draw(d){
+  if(avatar.userData.loading)return
+  if(!glbRig&&!bones.lHip)bindFallback()
   if(cardJump.skip||age>=2.36)return finish()
-  // A returning visitor may have a cached seat and a still-decoding model.
-  // Keep the card painted until the articulated character takes its place.
-  if(modelFiles[i]&&!glbRig&&seat.last!==undefined&&wait<.55){
-   wait+=d
-   renderer.clear()
-   return
-  }
   if(!age)button.classList.add('departed')
   const t=age
   // Give the swing and levitation more hang time than the explosive leap.

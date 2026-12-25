@@ -2,14 +2,27 @@
 const modelFiles=['spiderman','ironman','strange','hulk','thor',null,'doom','thanos']
 const modelHeights=[1.86,1.96,1.91,2.36,2.07,1.85,1.94,2.04]
 
-async function loadGLB(index,signal){
+async function loadGLB(index,signal,progress){
  const path=modelFiles[index]+'.glb'
  let res
  if(index!==4&&(index>=6||saveBytes||gfxQuality==='low'))res=await fetch('models/mobile/'+path,{signal})
  if(!res?.ok&&(index===0||index===3))res=await fetch('models/runtime/'+path,{signal})
  if(!res?.ok)res=await fetch('models/'+path,{signal})
  if(!res.ok)throw new Error('Model download failed: '+res.status)
- const buf=await res.arrayBuffer()
+ const total=Number(res.headers?.get('content-length'))
+ let buf
+ if(progress&&total>0&&res.body?.getReader&&!res.headers.get('content-encoding')){
+  const reader=res.body.getReader(),bytes=new Uint8Array(total)
+  let offset=0
+  while(true){
+   const {value,done}=await reader.read()
+   if(done)break
+   bytes.set(value,offset);offset+=value.length
+   progress(offset/total)
+  }
+  if(offset!==total)throw Error('Incomplete model')
+  buf=bytes.buffer
+ }else buf=await res.arrayBuffer()
  const dv=new DataView(buf)
  if(dv.getUint32(0,true)!==0x46546C67)throw new Error('Invalid GLB header')
 
@@ -337,6 +350,9 @@ function prepareMotion(root,bones,index,height){
   })
  }
  const hinge=V(1,0,0)
+ // Preserve the final local pose across casts, transfers and releases.
+ const lastArmPose=new Map()
+ let webRecovery=0
  let first=true,groundY=0,lastSpeed=0,inertia=0,weightShift=0
  function update(d,amp,air,flying,speed){
   if(index===0){root.rotation.set(0,0,0);root.position.z=0}
@@ -371,12 +387,16 @@ function prepareMotion(root,bones,index,height){
   const sway=Math.sin(time*1.06+index)*.55+.45*Math.sin(time*.52+index)
   const stance=[.16,.035,.045,.22,.085][index]*relax
   const lead=turnLean*grounded
-  const load=(heavy?.063:.039)*Math.min(1,speed/1.78)*(1-air)*Math.cos(phase-.23)
+  const load=(heavy?.063:.039)*Math.min(1,speed/1.78)*(1-air)*Math.cos(phase-.23)-.056*lead
   weightShift+=(load+relax*(.027+.019*sway)-weightShift)*(1-Math.exp(-15*d))
   const recoil=-inertia*(heavy?.37:.28)
-  turn('chest',mix(0,pitch+.015*breath)-lean+curl-.24*punch+.44*recoil-stance,mix(1,twist)+.16*lead+relax*(.11+.04*sway)-skill.side*.46*punch-bank*(.27*pull-.36*exchange),mix(2,.043*amp*Math.cos(phase))+(flying?suit.bank:-turnLean*.2)-bank*(.28*pull-.23*exchange)-.038*relax*sway,w)
-  turn('head',mix(3,-pitch*.73+.019*breath)-curl*.74+lean*.62+stance*.74-.26*recoil,.24*lead-.095*relax-twist*.76+idle*.073*Math.sin(time*.85),mix(4,0),w)
+  turn('chest',mix(0,pitch+.015*breath)-lean+curl-.24*punch+.44*recoil-stance,mix(1,twist)+.16*lead+relax*(.11+.04*sway)-skill.side*.46*punch-bank*(.27*pull-.36*exchange),mix(2,.043*amp*Math.cos(phase))+(flying?suit.bank:suit.gait ? .21*lead : -turnLean*.2)-bank*(.28*pull-.23*exchange)-.038*relax*sway,w)
+  turn('head',mix(3,-pitch*.73+.019*breath)-curl*.74+lean*.62+stance*.74-.26*recoil,.38*lead-.095*relax-twist*.76+idle*.073*Math.sin(time*.85),mix(4,0),w)
   if(bones.cape)turn('cape',.09+.28*amp+.48*air+.085*wind+.043*Math.sin(time*4),.035*Math.sin(time*2)-turnLean*.26,0,w)
+  // Track fast stance changes closely, then soften the last step.
+  const striding=suit.gait&&!air&&!active&&!windup&&!acro&&!inStreet&&!crossing&&!suit.moment&&!suit.throne
+  const legBlend=striding?1-Math.exp(-(19+49*gait*(1-.76*suit.gait.brake))*d):w
+  const legLimit=striding?15*d:Infinity
   // Hold the same wrist for the whole swing, even when crossing the anchor.
   const line=swinging?root.parent.worldToLocal(target.position.clone()).sub(V(webSide?.19:-.19,1.49,0)).applyQuaternion(q.copy(pose.chest.last).invert()).normalize():null
   for(const side of ['l','r']){
@@ -467,11 +487,11 @@ function prepareMotion(root,bones,index,height){
    const tuck=pull*(sign===bank?-.39+.48*exchange:.51-.47*exchange)+.23*drive
    const stagger=relax*sign*(agile?.19:heavy?.105:.085)
    const flex=stance*.68+.045*relax+.07*Math.abs(inertia)*grounded
-   turn(side+'Hip',mix(j+3,thigh)+tuck+curl*.48+flex+stagger,-.07*sign*relax,sign*(.045+pull*.17+stance*.43)+mix(j+4,0)*.48,w)
-   turn(side+'Knee',mix(j+5,shin)-Math.max(0,tuck)*.81-2*flex,0,0,w)
+   turn(side+'Hip',mix(j+3,thigh)+tuck+curl*.48+flex+stagger,-.07*sign*relax+lead*.13,sign*(.045+pull*.17+stance*.43)+lead*.047+mix(j+4,0)*.48,legBlend,legLimit)
+   turn(side+'Knee',mix(j+5,shin)-Math.max(0,tuck)*.81-2*flex,0,0,legBlend)
    const footPitch=flying?-.24+.13*suit.pace:-(thigh+shin)*.79-.22*bend
    // The source toe points down at rest, while the game boots rest flat.
-   turn(side+'Foot',mix(j+6,footPitch+.32)-.32+flex-stagger,0,0,w)
+   turn(side+'Foot',mix(j+6,footPitch+.32)-.32+flex-stagger,0,0,legBlend)
   }
   if(agile&&acro){
    const {kind,t}=acro,roll=kind==='roll',spin=kind!=='leap'
@@ -546,11 +566,21 @@ function prepareMotion(root,bones,index,height){
   // Aim the wrist after the captured torso twist. Limit the correction
   // when the anchor passes behind the shoulder during release.
   if(agile){
-   function aimWrist(side,end,blend){
+   function aimWrist(side,end,blend,web=true){
     const arm=bones[side+'Arm'],hand=bones[side+'Hand']
     const origin=arm.getWorldPosition(V())
     const current=hand.getWorldPosition(V()).sub(origin).normalize()
     const desired=end.clone().sub(origin).normalize()
+    if(web){
+     // Stop at the shoulder when a facade passes behind the player.
+     const frame=avatar.getWorldQuaternion(new T.Quaternion())
+     const sign=side==='r'?1:-1
+     desired.applyQuaternion(frame.clone().invert())
+     desired.x=sign*Math.max(.08,sign*desired.x)
+     desired.y=Math.max(.08,desired.y)
+     desired.z=Math.min(.22,desired.z)
+     desired.normalize().applyQuaternion(frame)
+    }
     const delta=new T.Quaternion().setFromUnitVectors(current,desired)
     const parent=arm.parent.getWorldQuaternion(new T.Quaternion())
     delta.premultiply(parent.clone().invert()).multiply(parent)
@@ -564,7 +594,34 @@ function prepareMotion(root,bones,index,height){
     turn(side+'Arm',1.54,0,skill.hand?.14:-.14,reach)
     turn(side+'Elbow',.12,0,0,reach)
     turn(side+'Hand',.45,0,0,reach)
-    aimWrist(side,webAimPoint(skill.focus),reach)
+    aimWrist(side,webAimPoint(skill.focus),reach,false)
+   }
+   // The contact half of each climb stroke descends at wall speed.
+   // On recovery, lift the palm away from the facade before reaching up.
+   if(climbing&&wallNormal){
+    for(const side of ['l','r']){
+     const sign=side==='r'?1:-1
+     const cycle=(avatar.position.y/1.22+(sign>0?.5:0))%1
+     const recovery=Math.max(0,cycle*2-1)
+     const lift=cycle<.5?.31-cycle*1.22:-.30+.61*T.MathUtils.smoothstep(recovery,0,1)
+     const goal=avatar.position.clone().addScaledVector(wallNormal,-.27+.13*Math.sin(pi*recovery))
+     goal.add(V(.3*sign*wallNormal.z,1.59+lift,-.3*sign*wallNormal.x))
+     const pole=V(sign*.7,-.68,.4).applyQuaternion(avatar.quaternion)
+     reachJoint(bones[side+'Arm'],bones[side+'Elbow'],bones[side+'Hand'],goal,pole)
+    }
+   }
+   webRecovery=swinging||climbing?.2:Math.max(0,webRecovery-d)
+   for(const side of ['l','r']){
+    for(const part of ['Arm','Elbow','Hand']){
+     const joint=bones[side+part]
+     if(!joint)continue
+     const q=joint.quaternion,prev=lastArmPose.get(joint)
+     if(!prev)lastArmPose.set(joint,q.clone())
+     else if(webRecovery>0&&!acro){
+      prev.rotateTowards(q,(part==='Hand'?8:part==='Arm'?10:12)*d)
+      q.copy(prev)
+     }else prev.copy(q)
+    }
    }
   }
   first=false
@@ -672,16 +729,33 @@ function mountModel(index,owner){
  stagedModels.delete(index)
  for(const remaining of stagedModels.values())disposeObject(remaining.root)
  stagedModels.clear()
- const pending=warm?Promise.resolve(warm):loadGLB(index,request.signal)
+ owner.userData.loading=true
+ const pending=warm?Promise.resolve(warm):loadGLB(index,request.signal,f=>{
+  if(!request.signal.aborted)modelStatus.textContent='Loading '+roster[index]+' · '+Math.round(f*99)+'%'
+ })
  pending.then(rig=>{
   if(owner!==avatar||request.signal.aborted||index!==i){disposeObject(rig.root);return}
+  if(index===2){
+   const ink=new T.MeshBasicMaterial({color:0xff9f1c,side:T.DoubleSide})
+   for(let n=0;n<2;n++){
+    const circle=group(S)
+    mesh(circle,new T.TorusGeometry(.16,.009,6,24),ink)
+    mesh(circle,new T.RingGeometry(.09,.12,6),ink)
+    circle.visible=false;mandalas.push(circle)
+   }
+  }
   attachRig({S,avatar:owner,mandalas},rig)
   glbRig=rig;rig.update(1/60,0,0,false,0)
+  owner.userData.loading=false
   if(i===1)thrusters=[]
   inspectDirty=true;modelStatus.hidden=true
   if(!examining&&velocity.length()<.3&&!active&&!matchMedia('(prefers-reduced-motion: reduce)').matches)intro=1
  }).catch(error=>{
-  if(request.signal.aborted)return
+  if(request.signal.aborted||owner!==avatar)return
+  if(glbRig){glbRig.root.removeFromParent();disposeObject(glbRig.root);glbRig=null}
+  if(!body.parent)owner.add(body)
+  outfit(lit(worlds[index][3]))
+  owner.userData.loading=false
   console.warn('Character model unavailable',error)
   modelStatus.textContent='Using lightweight model'
  })
@@ -700,4 +774,24 @@ function attachRig(world,rig){
  owner.add(rig.root)
  world.glbRig=rig
  if(world.i===1)world.thrusters=[]
+}
+
+function rotateToward(bone,child,destination){
+ const origin=bone.getWorldPosition(V())
+ const before=child.getWorldPosition(V()).sub(origin).normalize()
+ const after=destination.clone().sub(origin).normalize()
+ const world=bone.getWorldQuaternion(new T.Quaternion())
+ const delta=new T.Quaternion().setFromUnitVectors(before,after)
+ bone.quaternion.copy(bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(delta).multiply(world)).normalize()
+}
+// Analytic two-link solve with the elbow/knee plane fixed by a pole.
+function reachJoint(start,joint,tip,goal,pole){
+ const base=start.getWorldPosition(V()),mid=joint.getWorldPosition(V())
+ const a=base.distanceTo(mid),b=mid.distanceTo(tip.getWorldPosition(V()))
+ const axis=goal.clone().sub(base),d=T.MathUtils.clamp(axis.length(),Math.abs(a-b)+.001,a+b-.001)
+ axis.normalize()
+ const along=(a*a-b*b+d*d)/(2*d)
+ pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+ const hinge=base.addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)))
+ rotateToward(start,joint,hinge);rotateToward(joint,tip,goal)
 }

@@ -2,7 +2,7 @@
 let suit,skill
 const skillNames=['Web snatch','Unibeam','Gravity well','Heavy punch','Tempest','Soul drain']
 function buildAbilities(){
- suit={jumping:false,landed:Infinity,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,alt:0,landing:false,bank:0,power:0,pace:0,look:null,boom:null,down:false,up:false}
+ suit={gait:null,jumping:false,landed:Infinity,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,alt:0,landing:false,bank:0,power:0,pace:0,look:null,boom:null,down:false,up:false}
  skill={age:2,cool:0,focus:null,hits:new Set(),side:1}
 }
 function showAbilityControls(){

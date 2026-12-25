@@ -56,9 +56,13 @@ const jumpFrames=[null,
 const walkCycles=[1.48,1.6,1.55,1.94,1.69,1.47]
 function walkingRate(speed){
  const stride=walkCycles[i]
- const jog=T.MathUtils.smoothstep(speed,1.9,5.6)
- const cadence=2*Math.PI*speed/stride
- return Math.min(15,(1-jog)*cadence+jog*speed*1.98*1.55/stride)
+ // Interpolate cadence rather than speed multipliers. The latter slowed
+ // the feet as the walk clip gave way to a much longer running stride.
+ const walk=Math.min(speed,1.9)*2*Math.PI/stride
+ const jog=[11.6,10.7,11.1,9.4,10.3,11.8][i]
+ const sprint=[14.8,13.6,13.9,12,13.2,14.6][i]
+ return walk+(jog-walk)*T.MathUtils.smoothstep(speed,1.9,5.55)+
+  (sprint-jog)*T.MathUtils.smoothstep(speed,5.55,9.2)
 }
 // Recorded channels are in avatar space, radians * 1000. The actor's root
 // translation is intentionally removed. Collision and gravity own world motion.
@@ -124,9 +128,9 @@ const performancePose=(()=>{
    weights[j]+=amount*(1-weights[j])
   }
  }
- function update(speed,air){
+ function update(speed,air,gait=null){
   pose.fill(0);weights.fill(0)
-  const phase=((run+speed*.032)/(2*Math.PI)+.75)%1
+  const phase=((run+Math.min(speed,1.9)*.032)/(2*Math.PI)+.75)%1
   const moving=fade(speed,0,1.58)*(1-air)
   const jogging=fade(speed,1.9,5.4),sprinting=fade(speed,5.6,9.1)
   if(moving>0&&!climbing){
@@ -200,6 +204,65 @@ const performancePose=(()=>{
    }else if(i===5){
     pose[0]-=.19*drive;pose[1]+=.16*stride*drive
     pose[6]-=.19*drive;pose[13]+=.19*drive
+   }
+  }
+  if(gait){
+   const {pivot,brake}=gait
+   const bank=Math.abs(turnLean),load=brake*.26+pivot*.23+bank*.085
+   const effort=jogging*moving
+   // The clip was recorded at one speed. Match the loaded ankle's travel
+   // to the actual stride, then hand the knee back to the recorded swing.
+   if(effort>.001){
+    const hz=walkingRate(speed)
+    const cycleLength=speed*2*Math.PI/hz
+    const [a,b]=glbRig?.legLengths||[.45,.42],leg=a+b
+    const lead=glbRig?Math.atan(hz/68)/(2*Math.PI):0
+    const support=Math.min(.155,leg*.411/cycleLength)
+    for(let n=0;n<2;n++){
+     const j=5+n*7
+     const t=((run/(2*Math.PI)+.75+lead+.5*n+.31)%1)-.5
+     const load=1-fade(Math.abs(t),support,support+(t<0?.194:.166))
+     if(load===0)continue
+     const travel=-t*cycleLength
+     const edge=leg*.39
+     const reach=Math.max(0,Math.abs(travel)-edge)
+     const z=Math.sign(travel)*(Math.min(edge,Math.abs(travel))+.135*(1-Math.exp(-reach/.135)))
+     const toe=fade(t,support*.54,support+.095)
+     const heel=1-fade(t,-support-.062,-.025)
+     const y=Math.min(.86*leg+.044*Math.sin(Math.PI*.5*Math.min(1,Math.abs(t)/support))**2,
+      Math.sqrt(Math.max(.001,(.98*leg)**2-z*z)))-toe*.094
+     const knee=-Math.acos(Math.max(-1,Math.min(1,(z*z+y*y-a*a-b*b)/(2*a*b))))
+     const hip=Math.atan2(z,y)-Math.atan2(b*Math.sin(knee),a+b*Math.cos(knee))
+     const blend=load*effort
+     pose[j+3]+=(hip-pose[j+3])*blend
+     pose[j+5]+=(knee-pose[j+5])*blend
+     pose[j+6]+=(.32-hip-knee+.085*heel-.54*toe-pose[j+6])*blend
+    }
+   }
+   // Settle weight into the knees and plant the outside leg on a cut.
+   // Additive channels leave the idle stance and the hammer grip intact.
+   pose[0]-=load*.48
+   pose[1]+=.105*turnLean
+   pose[3]+=load*.29
+   for(let n=0;n<2;n++){
+    const j=5+n*7,sign=n?1:-1,f=(phase+.5*n)%1
+    const inside=Math.max(0,turnLean*sign)
+    const outside=Math.max(0,-turnLean*sign)
+    const step=pivot*Math.max(0,-Math.sin(2*Math.PI*f))
+    const bend=load+step*.36+outside*.094
+    const plant=sign*gait.plant*brake*(1-fade(speed,1,4))*.19
+    pose[j+3]+=bend+plant
+    pose[j+6]-=plant
+    pose[j+4]+=sign*(.11*outside+.08*step)
+    pose[j+5]-=2*bend
+    pose[j+6]+=bend
+    pose[j+1]+=sign*(bank*.11+brake*.105)
+    // Drive the trailing arm back as the opposite knee comes forward.
+    const pump=Math.sin(2*Math.PI*(f-.225))
+    const arc=[.87,.66,.58,.81,.74,.84][i]
+    const drive=effort*(.54+.17*sprinting)
+    pose[j]+=drive*((arc*pump-.37)-pose[j])-.13*inside
+    pose[j+2]+=drive*(1.31+.24*pump-pose[j+2])
    }
   }
   const ending=impact>.025

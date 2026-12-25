@@ -1,0 +1,62 @@
+# Multiverse 039
+
+Siddhartha Singh’s interactive 3D portfolio. Explore five worlds, discover résumé entries on billboards and visit the landmarks to trigger character animations. Clearing the five worlds unlocks Nevermore. Choose **View résumé** on the opening screen for direct access to the portfolio.
+
+## Run locally
+
+Clone the repository and start a static HTTP server from its root.
+
+```sh
+git clone https://github.com/Siddhartha39/Multiverse.git
+cd Multiverse
+python3 -m http.server 5501 --bind 127.0.0.1
+```
+
+Open [the portfolio](http://127.0.0.1:5501/) in a WebGL-capable browser. If you already have the project, run just the server command in the folder containing `index.html`. The site uses local Three.js and plain JavaScript. There is no package installation or build step. Opening the HTML file directly can block model requests.
+
+## Worlds
+
+| World | Hero | Portfolio section | Landmark interaction |
+| --- | --- | --- | --- |
+| Ember City | Spider-Man | About and education | Hang from a web |
+| Arc Forge | Iron Man | Projects | Run suit diagnostics |
+| Mirror Rift | Doctor Strange | Skills | Meditate |
+| Verdant Core | Hulk | Experience | Unleash a gamma roar |
+| Solar Crown | Thor | Achievements | Sit on the throne |
+| Nevermore | Vesper | Secret archive | Summon ravens |
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD or arrow keys | Move |
+| Hold C / Shift while moving | Walk / sprint |
+| Drag | Rotate the camera |
+| Space | Jump or rise in flight |
+| Q / E / X | Use hero powers. Check the in-world prompts for each hero |
+| F | Interact nearby. Press again to leave the throne or end a landmark sequence |
+| M / R | Open the map / inspect the character |
+| B | Toggle the cinematic power sequence |
+| N / V | Switch time of day / cycle weather |
+| Escape | Exit the current interaction or return to the cards |
+
+In Ember City, use **Q** to start or release a continuous swing and **E** to zip to a roof. In Arc Forge, use **Q** to fly, **C** to descend and **Shift** to boost. On touchscreens, move with the joystick, drag to look around and use the on-screen actions.
+
+## Loading and performance
+
+- The opening percentage covers startup scripts and curtain preparation. Model downloads report byte progress when the server supplies a usable content length. World assets can continue loading after Start.
+- Tap **Click to start** to enable music. Mobile browsers decide how much audio they preload. Data Saver defers world tracks until selection. Only the intro, Ember City, Arc Forge and Solar Crown have tracks configured.
+- Gameplay reuses a staged GLB when available. Lightweight models support fallback rendering and the secret character. Mobile and runtime variants live under `models/`.
+- The follow camera eases into turns and jumps and pulls back during sprints. The system’s reduced-motion setting disables the extra sprint zoom. Open [the performance view](http://127.0.0.1:5501/?stats) to inspect frame rate, draw calls and triangle count in a world.
+
+## Project layout
+
+| Files | Purpose |
+| --- | --- |
+| `index.html`, `play.css`, `resume.js` | Page, interface and portfolio content |
+| `entrance.js`, `arrivals.js`, `seats.js`, `card-jump.js`, `orbit.js` | Curtain, hero cards, transitions and space background |
+| `game.js`, `worlds.js`, `portals.js` | Game loop, input, camera, environments and portals |
+| `glb.js`, `characters.js`, `motion/` | Model loading, rig controls, fallback characters and movement |
+| `landmarks.js`, `moments.js`, `abilities.js`, `fight.js`, `street.js` | Interactions, powers and cinematic scenes |
+
+For static hosting, publish the repository root and preserve asset paths and filename case. Serve GLBs with a content length when possible and enable byte ranges for audio. The included LICENSE covers Three.js. Check rights for models, artwork and music before redistributing them.

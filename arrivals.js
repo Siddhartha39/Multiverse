@@ -147,7 +147,11 @@ function createArrivals(clock,returning=-1){
  }
  function draw(now){
   const dt=Math.min(.05,Math.max(0,(now-previous)*.001))
-  age+=dt;previous=now
+  // Give a still-decoding GLB a short head start before using a fallback.
+  const pending=cast.find(a=>!a.rig&&age+dt>=a.start&&!stagedModels.has(a.j)&&modelFiles[a.j])
+  if(!solo&&pending&&(pending.wait||0)<1.25)pending.wait=(pending.wait||0)+dt
+  else age+=dt
+  previous=now
   if(w!==width||h!==height){
    width=w;height=h
    measure()

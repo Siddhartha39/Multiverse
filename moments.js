@@ -236,7 +236,7 @@ function momentFrame(d){
  if(r.leaving&&u===0){
   if(i===0)swing.look=null
   if(i===1)suit.look=null
-  suit.moment=null;document.body.classList.remove('royal')
+  suit.moment=null;document.body.classList.remove('royal');suit.chase=null
   avatar.rotation.set(0,dir,0,'XYZ')
   nearStation=null;yaw=0;pitch=.17;reset()
  }
